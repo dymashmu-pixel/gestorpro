@@ -1,0 +1,3184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>GestorPro S/ — Control Integral con IA</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <!-- Manifiesto PWA embebido para instalar en Android desde Netlify -->
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Librerías diferidas (defer) para arranque ultra rápido sin bloquear la UI -->
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
+
+  <style>
+    * { touch-action: manipulation; }
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overscroll-behavior-y: contain;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    html.dark body {
+      background-color: #020617;
+      color: #f1f5f9;
+    }
+    html.dark .bg-white { background-color: #0f172a !important; }
+    html.dark .bg-white\/90 { background-color: rgba(15, 23, 42, 0.92) !important; }
+    html.dark .bg-slate-50 { background-color: #1e293b !important; }
+    html.dark .bg-slate-100 { background-color: #1e293b !important; }
+    html.dark .bg-slate-200\/70 { background-color: #1e293b !important; }
+    html.dark .text-slate-900 { color: #f8fafc !important; }
+    html.dark .text-slate-800 { color: #e2e8f0 !important; }
+    html.dark .text-slate-700 { color: #cbd5e1 !important; }
+    html.dark .text-slate-600 { color: #94a3b8 !important; }
+    html.dark .text-slate-500 { color: #94a3b8 !important; }
+    html.dark .border-slate-100 { border-color: #1e293b !important; }
+    html.dark .border-slate-200,
+    html.dark .border-slate-200\/80 { border-color: #334155 !important; }
+    html.dark input,
+    html.dark select,
+    html.dark textarea {
+      color: #f1f5f9;
+    }
+    html.dark .hover\:bg-slate-50\/70:hover,
+    html.dark .hover\:bg-slate-50:hover { background-color: rgba(30, 41, 59, 0.7) !important; }
+    html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1e293b !important; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .mic-recording { animation: pulse-ring 1.4s infinite; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter { animation: fadeSlideUp 0.18s ease-out; }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- ==================== SHELL PRINCIPAL ==================== -->
+  <div id="app-shell" class="min-h-screen flex flex-col lg:flex-row">
+    <!-- SIDEBAR ESCRITORIO / DRAWER MÓVIL -->
+    <div id="sidebar-backdrop" onclick="window.toggleSidebar(false)" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs hidden lg:hidden"></div>
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-slate-900 text-slate-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shrink-0">
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center font-extrabold text-white shadow-lg">S/</div>
+          <div>
+            <div id="brand-name" class="font-extrabold text-base tracking-tight leading-tight">GestorPro S/</div>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+              <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span id="sync-status-text">Listo</span>
+            </div>
+          </div>
+        </div>
+        <button onclick="window.toggleSidebar(false)" class="lg:hidden p-2 text-slate-400 hover:text-white rounded-xl">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-1"></nav>
+
+      <div class="p-4 border-t border-slate-800">
+        <button onclick="window.openWalkieModal()" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition">
+          <i data-lucide="mic" class="w-4 h-4"></i> Walkie-Talkie IA
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- HEADER SUPERIOR -->
+      <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-8 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="window.toggleSidebar(true)" class="lg:hidden p-2.5 rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="view-title" class="text-lg sm:text-xl font-extrabold text-slate-900 truncate">Panel Principal</h1>
+            <p id="view-subtitle" class="text-xs text-slate-500 truncate hidden sm:block">Control financiero e inventario en tiempo real</p>
+          </div>
+        </div>
+
+        <!-- BUSCADOR GLOBAL -->
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="global-search-input" type="text" oninput="window.handleGlobalSearch(this.value)" onfocus="window.handleGlobalSearch(this.value)" placeholder="Buscar producto, venta, deuda..." class="w-full pl-10 pr-4 py-2 bg-slate-100 rounded-2xl text-xs sm:text-sm outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition" />
+          <div id="global-search-results" class="hidden absolute right-0 left-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 max-h-80 overflow-y-auto p-2"></div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="theme-toggle-btn" onclick="window.toggleDarkMode()" title="Cambiar modo claro/oscuro" class="p-2.5 rounded-2xl bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95 transition">
+            <i id="theme-toggle-icon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+          <button onclick="window.navigate('ventas')" class="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> Nueva Venta
+          </button>
+        </div>
+      </header>
+
+      <!-- ÁREA DINÁMICA DE VISTAS -->
+      <main id="app-content" class="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto pb-28"></main>
+    </div>
+  </div>
+
+  <!-- ==================== BOTÓN FLOTANTE WALKIE-TALKIE IA ==================== -->
+  <button onclick="window.openWalkieModal()" title="Hablar con Gemini IA" class="fixed bottom-20 sm:bottom-6 right-5 z-40 w-20 h-20 rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-2xl shadow-indigo-500/40 flex items-center justify-center hover:scale-105 active:scale-95 transition">
+    <i data-lucide="mic" class="w-9 h-9"></i>
+  </button>
+
+  <!-- ==================== BARRA FLOTANTE DESHACER IA ==================== -->
+  <div id="undo-banner" class="hidden fixed bottom-44 sm:bottom-28 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 bg-slate-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between gap-3 border border-slate-700">
+    <div class="min-w-0">
+      <div class="text-xs font-bold text-emerald-400">Guardado automático por IA</div>
+      <div id="undo-banner-text" class="text-xs text-slate-300 truncate mt-0.5">Operación registrada</div>
+    </div>
+    <button onclick="window.undoLastAiAction()" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-extrabold shrink-0">DESHACER</button>
+  </div>
+
+  <!-- ==================== TOASTS ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[90] space-y-2 pointer-events-none"></div>
+
+  <!-- ==================== MODAL GENÉRICO ==================== -->
+  <div id="modal-backdrop" onclick="if(event.target===this) window.closeModal()" class="fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modal-panel" class="bg-white w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden transform transition-all">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="font-extrabold text-base sm:text-lg text-slate-900">Título</h3>
+        <button onclick="window.closeModal()" class="p-2 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL WALKIE-TALKIE IA ==================== -->
+  <div id="walkie-backdrop" onclick="if(event.target===this) window.closeWalkieModal()" class="fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-violet-100 text-violet-600 flex items-center justify-center">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-slate-900 text-base">Walkie-Talkie Gemini IA</h3>
+            <p class="text-[11px] text-slate-500">Dicta ventas, compras, gastos o consulta saldos</p>
+          </div>
+        </div>
+        <button onclick="window.closeWalkieModal()" class="p-2 rounded-xl bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="flex flex-col items-center justify-center py-4 bg-slate-50 rounded-3xl border border-slate-200/70">
+        <button id="walkie-mic-btn" onclick="window.toggleWalkieRecording()" class="w-24 h-24 rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white flex items-center justify-center shadow-xl active:scale-95 transition">
+          <i id="walkie-mic-icon" data-lucide="mic" class="w-10 h-10"></i>
+        </button>
+        <div id="walkie-status" class="mt-3 text-xs font-bold text-slate-600">Toca el micrófono para hablar</div>
+        <div class="text-[11px] text-slate-400 mt-1 px-4 text-center">Ej: "Vendí 2 thinners a 18 por Yape y gasté 10 en pasaje"</div>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="walkie-text-inp" type="text" onkeydown="if(event.key==='Enter') window.sendWalkieText()" placeholder="O escribe tu orden aquí..." class="flex-1 px-4 py-3 bg-slate-100 rounded-2xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500" />
+        <button onclick="window.sendWalkieText()" class="px-4 py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm">Enviar</button>
+      </div>
+
+      <div id="walkie-result-box" class="hidden p-4 rounded-2xl bg-slate-50 border border-slate-200 max-h-60 overflow-y-auto space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== LÓGICA PRINCIPAL ==================== -->
+  <script>
+    // 1. UTILIDADES Y ESTADO GLOBAL
+    const LOCAL_STATE_KEY = 'gestorpro_pe_state_v2';
+    const LOCAL_APIKEY_KEY = 'gestorpro_pe_apikey_v1';
+    const LOCAL_THEME_KEY = 'gestorpro_pe_theme_v1';
+
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      const icon = document.getElementById('theme-toggle-icon');
+      if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.toggleDarkMode = () => {
+      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem(LOCAL_THEME_KEY, next);
+      applyTheme(next);
+      if (currentView === 'inicio') drawDashboardChartsWhenReady(5);
+    };
+
+    const DEFAULT_STATE = () => ({
+      businessName: 'Mi Negocio S/',
+      pin: '',
+      requirePinForSensitive: false,
+      aiConfig: {
+        customApiKey: '',
+        model: 'gemini-3-flash-preview',
+        autoSaveHighConfidence: true,
+        voiceOutput: true
+      },
+      accounts: [
+        { id: 'acc_efectivo', name: 'Efectivo', type: 'EFECTIVO', balance: 0 },
+        { id: 'acc_yape', name: 'Yape', type: 'DIGITAL', balance: 0 },
+        { id: 'acc_plin', name: 'Plin', type: 'DIGITAL', balance: 0 }
+      ],
+      units: ['Unidades', 'Paquetes', 'Cajas', 'Docenas', 'Litros', 'Kilogramos', 'Metros'],
+      expenseCategories: ['Transporte', 'Movilidad', 'Alquiler', 'Servicios', 'Alimentación laboral', 'Materiales', 'Mantenimiento', 'Otros'],
+      products: [],
+      sales: [],
+      purchases: [],
+      expenses: [],
+      debts: [],
+      cashMovements: [],
+      cashClosures: [],
+      kardex: [],
+      auditLog: [],
+      chatHistory: [
+        {
+          id: 'welcome',
+          role: 'assistant',
+          text: '¡Hola! Soy tu asistente administrativo con IA. Puedes dictarme ventas, compras, gastos o preguntarme cuánto dinero tienes disponible, tus ganancias reales o qué productos te falta reponer.',
+          timestamp: new Date().toISOString()
+        }
+      ]
+    });
+
+    let state = DEFAULT_STATE();
+    let currentView = 'inicio';
+    let appUnlocked = true;
+    let chartInstances = {};
+    let lastAiSnapshot = null;
+    let undoTimer = null;
+
+    // Filtros y estados temporales UI
+    let posCart = [];
+    let posDiscount = 0;
+    let posSearch = '';
+    let posPayments = [{ accountId: 'acc_efectivo', amount: 0 }];
+    let posPaymentManual = false;
+    let posCustomerName = '';
+    let posDueDate = '';
+    let salesHistoryFilter = { search: '', method: 'ALL', date: '' };
+
+    let invTab = 'catalogo';
+    let invSearch = '';
+    let purchaseCart = [];
+    let debtTab = 'COBRAR';
+    let reportType = 'ventas';
+    let reportFrom = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    let reportTo = new Date().toISOString().slice(0, 10);
+
+    // Helpers
+    const uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const round2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+    const fmt = (n) => `S/ ${round2(n).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const fmtDateTime = (iso) => {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      return d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' ' +
+             d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+    };
+    const esc = (str) => String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    function toast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-400',
+        warning: 'bg-amber-500 text-slate-950 border-amber-300',
+        info: 'bg-indigo-600 text-white border-indigo-400'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border-l-4 text-xs sm:text-sm font-semibold max-w-xs transition-all ${colors[type] || colors.success}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
+    }
+
+    function openModal(title, bodyHtml) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      const bd = document.getElementById('modal-backdrop');
+      bd.classList.remove('hidden');
+      bd.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.closeModal = () => {
+      const bd = document.getElementById('modal-backdrop');
+      bd.classList.add('hidden');
+      bd.classList.remove('flex');
+    };
+
+    window.toggleSidebar = (show) => {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (show) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    };
+
+    // 2. PERSISTENCIA LOCAL + SINCRONIZACIÓN CLOUD OPCIONAL
+    let cloudSyncHook = null;
+
+    function getActiveApiKey() {
+      return (localStorage.getItem(LOCAL_APIKEY_KEY) || state.aiConfig?.customApiKey || '').trim();
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STATE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...DEFAULT_STATE(), ...parsed };
+          state.aiConfig = { ...DEFAULT_STATE().aiConfig, ...(parsed.aiConfig || {}) };
+        }
+        const savedKey = localStorage.getItem(LOCAL_APIKEY_KEY);
+        if (savedKey) state.aiConfig.customApiKey = savedKey;
+      } catch (e) {
+        console.warn('Error leyendo caché local:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(state));
+        if (state.aiConfig?.customApiKey) {
+          localStorage.setItem(LOCAL_APIKEY_KEY, state.aiConfig.customApiKey.trim());
+        }
+      } catch (e) {
+        console.warn('No se pudo guardar localmente:', e);
+      }
+      if (typeof cloudSyncHook === 'function') cloudSyncHook();
+    }
+
+    // 3. MOTOR CONTABLE, KARDEX Y AUDITORÍA
+    function addAudit(action, detail) {
+      state.auditLog.unshift({
+        id: uid('aud'),
+        timestamp: new Date().toISOString(),
+        action,
+        detail,
+        user: 'Administrador'
+      });
+      if (state.auditLog.length > 500) state.auditLog.length = 500;
+    }
+
+    function addKardexEntry({ productId, type, qtyChange, stockBefore, stockAfter, unitCost, reason, refId = '' }) {
+      const p = state.products.find(x => x.id === productId);
+      state.kardex.unshift({
+        id: uid('kdx'),
+        timestamp: new Date().toISOString(),
+        productId,
+        productName: p ? p.name : 'Producto',
+        type,
+        qtyChange: round2(qtyChange),
+        stockBefore: round2(stockBefore),
+        stockAfter: round2(stockAfter),
+        unitCost: round2(unitCost),
+        reason,
+        refId
+      });
+    }
+
+    function addCashMovement({ type, amount, accountId, destAccountId = null, category = '', description = '', refId = '' }) {
+      const amt = round2(amount);
+      if (amt <= 0) return;
+      const acc = state.accounts.find(a => a.id === accountId);
+      if (!acc) throw new Error('Cuenta financiera no encontrada');
+
+      const isInflow = ['VENTA', 'APORTE_CAPITAL', 'INGRESO_EXTRA', 'COBRO_DEUDA'].includes(type);
+      const isOutflow = ['COMPRA', 'GASTO', 'RETIRO_PERSONAL', 'DEVOLUCION_VENTA', 'PAGO_DEUDA'].includes(type);
+
+      if (type === 'TRANSFERENCIA') {
+        const dest = state.accounts.find(a => a.id === destAccountId);
+        if (!dest) throw new Error('Cuenta de destino inválida');
+        acc.balance = round2(acc.balance - amt);
+        dest.balance = round2(dest.balance + amt);
+      } else if (isInflow) {
+        acc.balance = round2(acc.balance + amt);
+      } else if (isOutflow) {
+        acc.balance = round2(acc.balance - amt);
+      }
+
+      const destAcc = destAccountId ? state.accounts.find(a => a.id === destAccountId) : null;
+      state.cashMovements.unshift({
+        id: uid('mov'),
+        timestamp: new Date().toISOString(),
+        type,
+        amount: amt,
+        accountId: acc.id,
+        accountName: acc.name,
+        destAccountId: destAcc ? destAcc.id : null,
+        destAccountName: destAcc ? destAcc.name : null,
+        category,
+        description,
+        refId,
+        user: 'Administrador'
+      });
+    }
+
+    function executeSaleTransaction({ items, discount = 0, payments = [], customerName = '', dueDate = '' }) {
+      if (!items || !items.length) throw new Error('El carrito está vacío');
+      for (const item of items) {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (!prod) throw new Error(`Producto ${item.name} no encontrado`);
+        if (prod.stock < item.qty) throw new Error(`Stock insuficiente de ${prod.name} (disponible: ${prod.stock})`);
+      }
+
+      const subtotal = round2(items.reduce((s, i) => s + i.qty * i.unitPrice, 0));
+      const disc = Math.min(subtotal, Math.max(0, round2(discount)));
+      const total = round2(subtotal - disc);
+      const totalCost = round2(items.reduce((s, i) => s + i.qty * i.avgCost, 0));
+      const profit = round2(total - totalCost);
+
+      const cleanPayments = payments.filter(p => Number(p.amount) > 0).map(p => {
+        const acc = state.accounts.find(a => a.id === p.accountId) || state.accounts[0];
+        return { accountId: acc.id, accountName: acc.name, amount: round2(p.amount) };
+      });
+      const paidTotal = round2(cleanPayments.reduce((s, p) => s + p.amount, 0));
+      if (paidTotal > total + 0.01) throw new Error('El monto pagado supera el total de la venta');
+      const creditAmount = round2(total - paidTotal);
+      if (creditAmount > 0.01 && !customerName.trim()) {
+        throw new Error('Ingresa el nombre del cliente para registrar el saldo fiado');
+      }
+
+      const saleId = uid('vta');
+      const code = `V-${String(state.sales.length + 1).padStart(5, '0')}`;
+
+      for (const item of items) {
+        const prod = state.products.find(p => p.id === item.productId);
+        const before = prod.stock;
+        const after = round2(before - item.qty);
+        prod.stock = after;
+        addKardexEntry({
+          productId: prod.id,
+          type: 'SALIDA_VENTA',
+          qtyChange: -item.qty,
+          stockBefore: before,
+          stockAfter: after,
+          unitCost: item.avgCost,
+          reason: `Venta ${code}`,
+          refId: saleId
+        });
+      }
+
+      for (const pay of cleanPayments) {
+        addCashMovement({
+          type: 'VENTA',
+          amount: pay.amount,
+          accountId: pay.accountId,
+          category: 'Ventas',
+          description: `Venta ${code}`,
+          refId: saleId
+        });
+      }
+
+      if (creditAmount > 0.01) {
+        state.debts.unshift({
+          id: uid('deb'),
+          type: 'COBRAR',
+          entityName: customerName.trim(),
+          originDate: new Date().toISOString(),
+          dueDate,
+          originalAmount: creditAmount,
+          paidAmount: 0,
+          balance: creditAmount,
+          status: 'PENDIENTE',
+          refId: saleId,
+          notes: `Saldo pendiente de venta ${code}`,
+          payments: []
+        });
+      }
+
+      state.sales.unshift({
+        id: saleId,
+        code,
+        timestamp: new Date().toISOString(),
+        items: items.map(i => ({ ...i })),
+        subtotal,
+        discount: disc,
+        total,
+        totalCost,
+        profit,
+        payments: cleanPayments,
+        creditAmount,
+        customerName: customerName.trim(),
+        status: 'ACTIVA',
+        voidReason: ''
+      });
+
+      addAudit('VENTA_REGISTRADA', `${code} por ${fmt(total)} (Ganancia: ${fmt(profit)})`);
+      saveState();
+      return code;
+    }
+
+    function executePurchaseTransaction({ provider = 'Proveedor General', freight = 0, status = 'PAGADO', accountId = 'acc_efectivo', paidNowInput = null, items = [] }) {
+      if (!items.length) throw new Error('Agrega al menos un producto a la compra');
+      const subtotalAll = round2(items.reduce((s, i) => s + i.subtotal, 0));
+      const total = round2(subtotalAll + freight);
+
+      let paidNow = total;
+      if (status === 'CREDITO') paidNow = 0;
+      else if (status === 'PARCIAL') paidNow = Math.min(total, Math.max(0, Number(paidNowInput || 0)));
+      const debtAmount = round2(total - paidNow);
+
+      const purId = uid('cmp');
+      const processedItems = items.map(item => {
+        const freightShare = subtotalAll > 0 ? (item.subtotal / subtotalAll) * freight : 0;
+        const realUnitCost = round2((item.subtotal + freightShare) / item.totalUnits);
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) {
+          const oldStock = prod.stock;
+          const newStock = round2(oldStock + item.totalUnits);
+          const newAvgCost = newStock > 0 ? round2(((oldStock * prod.avgCost) + (item.totalUnits * realUnitCost)) / newStock) : realUnitCost;
+          prod.stock = newStock;
+          prod.avgCost = newAvgCost;
+          prod.lastPurchaseDate = new Date().toISOString();
+          if (!prod.firstPurchaseDate) prod.firstPurchaseDate = prod.lastPurchaseDate;
+          prod.priceHistory = prod.priceHistory || [];
+          prod.priceHistory.unshift({ date: new Date().toISOString(), avgCost: newAvgCost, salePrice: prod.salePrice, note: `Compra a ${provider}` });
+          addKardexEntry({
+            productId: prod.id,
+            type: 'ENTRADA_COMPRA',
+            qtyChange: item.totalUnits,
+            stockBefore: oldStock,
+            stockAfter: newStock,
+            unitCost: realUnitCost,
+            reason: `Compra a ${provider} (${item.packs}x${item.unitsPerPack})`,
+            refId: purId
+          });
+        }
+        return { ...item, realUnitCost };
+      });
+
+      if (paidNow > 0) {
+        addCashMovement({ type: 'COMPRA', amount: paidNow, accountId, category: 'Compras Mercadería', description: `Compra a ${provider}`, refId: purId });
+      }
+      if (debtAmount > 0.01) {
+        state.debts.unshift({
+          id: uid('deb'),
+          type: 'PAGAR',
+          entityName: provider,
+          originDate: new Date().toISOString(),
+          dueDate: '',
+          originalAmount: debtAmount,
+          paidAmount: 0,
+          balance: debtAmount,
+          status: 'PENDIENTE',
+          refId: purId,
+          notes: `Saldo de compra ${purId}`,
+          payments: []
+        });
+      }
+
+      state.purchases.unshift({
+        id: purId,
+        timestamp: new Date().toISOString(),
+        provider,
+        freight: round2(freight),
+        total,
+        paidNow,
+        status,
+        items: processedItems
+      });
+
+      addAudit('COMPRA_REGISTRADA', `Compra a ${provider} por ${fmt(total)} (${status})`);
+      saveState();
+      return purId;
+    }
+
+    function executeExpense({ category, accountId, amount, description }) {
+      const amt = round2(amount);
+      if (amt <= 0) throw new Error('Ingresa un monto mayor a 0');
+      const expId = uid('gst');
+      state.expenses.unshift({
+        id: expId,
+        timestamp: new Date().toISOString(),
+        category: category || 'Otros',
+        accountId,
+        amount: amt,
+        description: description || category || 'Gasto operativo'
+      });
+      addCashMovement({
+        type: 'GASTO',
+        amount: amt,
+        accountId,
+        category: category || 'Otros',
+        description: description || category || 'Gasto operativo',
+        refId: expId
+      });
+      addAudit('GASTO_REGISTRADO', `${category}: ${fmt(amt)} - ${description}`);
+      saveState();
+    }
+
+    function executeDebtPayment({ debtId, amount, accountId }) {
+      const debt = state.debts.find(d => d.id === debtId);
+      if (!debt) throw new Error('Deuda no encontrada');
+      const amt = Math.min(debt.balance, round2(amount));
+      if (amt <= 0) throw new Error('Monto inválido');
+
+      debt.paidAmount = round2(debt.paidAmount + amt);
+      debt.balance = round2(debt.balance - amt);
+      debt.status = debt.balance <= 0.01 ? 'PAGADO' : 'PARCIAL';
+      debt.payments.unshift({ id: uid('abn'), timestamp: new Date().toISOString(), amount: amt, accountId });
+
+      addCashMovement({
+        type: debt.type === 'COBRAR' ? 'COBRO_DEUDA' : 'PAGO_DEUDA',
+        amount: amt,
+        accountId,
+        category: debt.type === 'COBRAR' ? 'Cobranza Clientes' : 'Pago Proveedores',
+        description: `${debt.type === 'COBRAR' ? 'Cobro a' : 'Pago a'} ${debt.entityName}`,
+        refId: debt.id
+      });
+      addAudit('ABONO_DEUDA', `${debt.type} (${debt.entityName}): ${fmt(amt)}`);
+      saveState();
+    }
+
+    // 4. MÉTRICAS FINANCIERAS E INTELIGENCIA DE NEGOCIO
+    function calculateMetrics() {
+      const today = todayStr();
+      const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      const monthPrefix = today.slice(0, 7);
+
+      const activeSales = state.sales.filter(s => s.status === 'ACTIVA');
+      const salesToday = round2(activeSales.filter(s => s.timestamp.slice(0, 10) === today).reduce((s, x) => s + x.total, 0));
+      const salesWeek = round2(activeSales.filter(s => s.timestamp.slice(0, 10) >= weekAgo).reduce((s, x) => s + x.total, 0));
+      const salesMonth = round2(activeSales.filter(s => s.timestamp.startsWith(monthPrefix)).reduce((s, x) => s + x.total, 0));
+      const totalSales = round2(activeSales.reduce((s, x) => s + x.total, 0));
+      const grossProfit = round2(activeSales.reduce((s, x) => s + x.profit, 0));
+      const totalExpenses = round2(state.expenses.reduce((s, x) => s + x.amount, 0));
+      const netProfit = round2(grossProfit - totalExpenses);
+
+      const invCostValue = round2(state.products.reduce((s, p) => s + p.stock * p.avgCost, 0));
+      const invSaleValue = round2(state.products.reduce((s, p) => s + p.stock * p.salePrice, 0));
+      const totalPurchases = round2(state.purchases.reduce((s, p) => s + p.total, 0));
+
+      const totalCash = round2(state.accounts.reduce((s, a) => s + a.balance, 0));
+      const efectivo = state.accounts.find(a => a.id === 'acc_efectivo')?.balance || 0;
+      const yape = state.accounts.find(a => a.id === 'acc_yape')?.balance || 0;
+      const plin = state.accounts.find(a => a.id === 'acc_plin')?.balance || 0;
+
+      const ownerWithdrawals = round2(state.cashMovements.filter(m => m.type === 'RETIRO_PERSONAL').reduce((s, m) => s + m.amount, 0));
+      const ownerCapital = round2(state.cashMovements.filter(m => m.type === 'APORTE_CAPITAL').reduce((s, m) => s + m.amount, 0));
+
+      const receivables = round2(state.debts.filter(d => d.type === 'COBRAR' && d.status !== 'PAGADO').reduce((s, d) => s + d.balance, 0));
+      const payables = round2(state.debts.filter(d => d.type === 'PAGAR' && d.status !== 'PAGADO').reduce((s, d) => s + d.balance, 0));
+
+      const lowStockProducts = state.products.filter(p => p.stock > 0 && p.stock <= p.minStock);
+      const outOfStockProducts = state.products.filter(p => p.stock <= 0);
+
+      // Alertas inteligentes y sugerencias de reposición
+      const alerts = [];
+      if (outOfStockProducts.length) {
+        alerts.push({ level: 'high', title: `${outOfStockProducts.length} producto(s) agotado(s)`, desc: outOfStockProducts.slice(0, 3).map(p => p.name).join(', ') });
+      }
+      if (lowStockProducts.length) {
+        alerts.push({ level: 'med', title: `${lowStockProducts.length} producto(s) con stock bajo`, desc: lowStockProducts.slice(0, 3).map(p => `${p.name} (${p.stock})`).join(', ') });
+      }
+      const overdueDebts = state.debts.filter(d => d.status !== 'PAGADO' && d.dueDate && d.dueDate <= today);
+      if (overdueDebts.length) {
+        alerts.push({ level: 'high', title: `${overdueDebts.length} deuda(s) vencida(s) o por vencer hoy`, desc: overdueDebts.map(d => `${d.entityName} (${fmt(d.balance)})`).join(', ') });
+      }
+
+      // Velocidad de venta últimos 14 días para sugerir reposición
+      const twoWeeksAgo = new Date(Date.now() - 14 * 86400000).toISOString();
+      const soldMap = {};
+      activeSales.filter(s => s.timestamp >= twoWeeksAgo).forEach(s => {
+        s.items.forEach(i => { soldMap[i.productId] = (soldMap[i.productId] || 0) + i.qty; });
+      });
+      const restockSuggestions = state.products.map(p => {
+        const sold14d = soldMap[p.id] || 0;
+        const dailyRate = sold14d / 14;
+        const daysLeft = dailyRate > 0 ? Math.round(p.stock / dailyRate) : (p.stock <= p.minStock ? 0 : 999);
+        const suggestedQty = Math.max(0, Math.ceil(dailyRate * 15 + p.minStock - p.stock));
+        return { product: p, sold14d, dailyRate, daysLeft, suggestedQty };
+      }).filter(x => x.daysLeft <= 7 || x.product.stock <= x.product.minStock).sort((a, b) => a.daysLeft - b.daysLeft);
+
+      return {
+        salesToday, salesWeek, salesMonth, totalSales, grossProfit, totalExpenses, netProfit,
+        invCostValue, invSaleValue, totalPurchases, totalCash, efectivo, yape, plin,
+        ownerWithdrawals, ownerCapital, receivables, payables,
+        lowStockProducts, outOfStockProducts, alerts, restockSuggestions
+      };
+    }
+
+    // 5. NAVEGACIÓN Y PIN DE SEGURIDAD
+    const NAV_ITEMS = [
+      { id: 'inicio', label: 'Inicio', icon: 'layout-dashboard', sub: 'Resumen ejecutivo e indicadores' },
+      { id: 'ventas', label: 'Ventas (POS)', icon: 'shopping-cart', sub: 'Punto de venta rápido e historial' },
+      { id: 'inventario', label: 'Inventario', icon: 'package', sub: 'Catálogo, precios, apodos y Kardex' },
+      { id: 'compras', label: 'Compras', icon: 'truck', sub: 'Abastecimiento, fletes y escáner IA' },
+      { id: 'caja', label: 'Caja y Dinero', icon: 'wallet', sub: 'Cuentas, movimientos y arqueo diario' },
+      { id: 'gastos', label: 'Gastos', icon: 'receipt', sub: 'Control de gastos operativos' },
+      { id: 'deudas', label: 'Deudas', icon: 'hand-coins', sub: 'Cuentas por cobrar y por pagar' },
+      { id: 'reportes', label: 'Reportes', icon: 'bar-chart-3', sub: 'Análisis y exportación Excel / PDF' },
+      { id: 'asistente', label: 'Asistente IA', icon: 'bot', sub: 'Control total por voz y lenguaje natural' },
+      { id: 'configuracion', label: 'Configuración', icon: 'settings', sub: 'API Key, PIN, copias y auditoría' }
+    ];
+
+    window.navigate = (viewId) => {
+      currentView = viewId;
+      window.toggleSidebar(false);
+      renderApp();
+    };
+
+    function requestPin(title, subtitle, allowCancel, onSuccess) {
+      openModal(title, `
+        <div class="space-y-4 text-center py-2">
+          <p class="text-xs text-slate-500">${esc(subtitle)}</p>
+          <input id="pin-check-inp" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-40 mx-auto text-center text-2xl tracking-[0.5em] font-extrabold py-3 bg-slate-100 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="flex justify-center gap-2 pt-2">
+            ${allowCancel ? `<button onclick="window.closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">Cancelar</button>` : ''}
+            <button id="pin-confirm-btn" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Confirmar</button>
+          </div>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('pin-check-inp')?.focus(), 50);
+      document.getElementById('pin-confirm-btn').onclick = () => {
+        const val = document.getElementById('pin-check-inp').value.trim();
+        if (val === state.pin) {
+          window.closeModal();
+          onSuccess();
+        } else {
+          toast('PIN incorrecto', 'error');
+        }
+      };
+    }
+
+    function requireSensitiveAuth(actionName, callback) {
+      if (state.pin && state.requirePinForSensitive) {
+        requestPin('Autorización Requerida', `Ingresa el PIN del propietario para: ${actionName}`, true, callback);
+      } else {
+        callback();
+      }
+    }
+
+    window.handleGlobalSearch = (q) => {
+      const box = document.getElementById('global-search-results');
+      const term = q.trim().toLowerCase();
+      if (!term) { box.classList.add('hidden'); return; }
+
+      const prods = state.products.filter(p => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term) || (p.aliases || '').toLowerCase().includes(term)).slice(0, 4);
+      const sales = state.sales.filter(s => s.code.toLowerCase().includes(term) || (s.customerName || '').toLowerCase().includes(term)).slice(0, 3);
+      const debts = state.debts.filter(d => d.entityName.toLowerCase().includes(term)).slice(0, 3);
+
+      if (!prods.length && !sales.length && !debts.length) {
+        box.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">Sin coincidencias para "${esc(q)}"</div>`;
+      } else {
+        box.innerHTML = `
+          ${prods.map(p => `<button onclick="document.getElementById('global-search-results').classList.add('hidden'); window.navigate('inventario')" class="w-full text-left p-2.5 hover:bg-slate-50 rounded-xl flex justify-between items-center text-xs"><span class="font-bold text-slate-800">📦 ${esc(p.name)}</span><span class="text-indigo-600 font-bold">${p.stock} disp · ${fmt(p.salePrice)}</span></button>`).join('')}
+          ${sales.map(s => `<button onclick="document.getElementById('global-search-results').classList.add('hidden'); window.navigate('ventas')" class="w-full text-left p-2.5 hover:bg-slate-50 rounded-xl flex justify-between items-center text-xs"><span class="font-bold text-slate-800">🧾 Venta ${esc(s.code)}</span><span class="text-emerald-600 font-bold">${fmt(s.total)}</span></button>`).join('')}
+          ${debts.map(d => `<button onclick="document.getElementById('global-search-results').classList.add('hidden'); window.navigate('deudas')" class="w-full text-left p-2.5 hover:bg-slate-50 rounded-xl flex justify-between items-center text-xs"><span class="font-bold text-slate-800">💳 ${esc(d.entityName)} (${d.type})</span><span class="text-amber-600 font-bold">Saldo ${fmt(d.balance)}</span></button>`).join('')}
+        `;
+      }
+      box.classList.remove('hidden');
+    };
+
+    document.addEventListener('click', (e) => {
+      const box = document.getElementById('global-search-results');
+      const inp = document.getElementById('global-search-input');
+      if (box && inp && !box.contains(e.target) && e.target !== inp) box.classList.add('hidden');
+    });
+
+    function renderSidebar() {
+      document.getElementById('brand-name').textContent = state.businessName || 'GestorPro S/';
+      const nav = document.getElementById('sidebar-nav');
+      nav.innerHTML = NAV_ITEMS.map(item => {
+        const active = currentView === item.id;
+        return `
+          <button onclick="window.navigate('${item.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition ${active ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'}">
+            <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+            <span class="truncate">${item.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      const activeItem = NAV_ITEMS.find(x => x.id === currentView);
+      if (activeItem) {
+        document.getElementById('view-title').textContent = activeItem.label;
+        document.getElementById('view-subtitle').textContent = activeItem.sub;
+      }
+    }
+
+    function renderApp() {
+      renderSidebar();
+      const container = document.getElementById('app-content');
+      Object.values(chartInstances).forEach(c => { try { c.destroy(); } catch (e) {} });
+      chartInstances = {};
+
+      switch (currentView) {
+        case 'inicio': renderDashboard(container); break;
+        case 'ventas': renderVentas(container); break;
+        case 'inventario': renderInventario(container); break;
+        case 'compras': renderCompras(container); break;
+        case 'caja': renderCaja(container); break;
+        case 'gastos': renderGastos(container); break;
+        case 'deudas': renderDeudas(container); break;
+        case 'reportes': renderReportes(container); break;
+        case 'asistente': renderAsistente(container); break;
+        case 'configuracion': renderConfiguracion(container); break;
+      }
+      container.firstElementChild?.classList.add('view-enter');
+      if (window.lucide) {
+        requestAnimationFrame(() => lucide.createIcons());
+      }
+    }
+
+    // Helper para dibujar gráficos sin bloquear el inicio si Chart.js aún carga
+    function drawDashboardChartsWhenReady(retries = 20) {
+      if (currentView !== 'inicio') return;
+      if (!window.Chart) {
+        if (retries > 0) setTimeout(() => drawDashboardChartsWhenReady(retries - 1), 150);
+        return;
+      }
+      const days = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(Date.now() - (6 - i) * 86400000);
+        return d.toISOString().slice(0, 10);
+      });
+      const salesSeries = days.map(d => round2(state.sales.filter(s => s.status === 'ACTIVA' && s.timestamp.startsWith(d)).reduce((a, b) => a + b.total, 0)));
+      const profitSeries = days.map(d => round2(state.sales.filter(s => s.status === 'ACTIVA' && s.timestamp.startsWith(d)).reduce((a, b) => a + b.profit, 0)));
+      const expSeries = days.map(d => round2(state.expenses.filter(e => e.timestamp.startsWith(d)).reduce((a, b) => a + b.amount, 0)));
+
+      const ctx1 = document.getElementById('chart-evolution');
+      if (ctx1) {
+        if (chartInstances.evo) { try { chartInstances.evo.destroy(); } catch (e) {} }
+        chartInstances.evo = new Chart(ctx1, {
+          type: 'bar',
+          data: {
+            labels: days.map(d => d.slice(5)),
+            datasets: [
+              { label: 'Ventas (S/)', data: salesSeries, backgroundColor: '#4f46e5', borderRadius: 6 },
+              { label: 'Ganancia Bruta', data: profitSeries, backgroundColor: '#10b981', borderRadius: 6 },
+              { label: 'Gastos', data: expSeries, backgroundColor: '#f43f5e', borderRadius: 6 }
+            ]
+          },
+          options: { animation: { duration: 250 }, responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+        });
+      }
+
+      const ctx2 = document.getElementById('chart-accounts');
+      if (ctx2) {
+        if (chartInstances.acc) { try { chartInstances.acc.destroy(); } catch (e) {} }
+        chartInstances.acc = new Chart(ctx2, {
+          type: 'doughnut',
+          data: {
+            labels: state.accounts.map(a => a.name),
+            datasets: [{ data: state.accounts.map(a => Math.max(0, a.balance)), backgroundColor: ['#0f172a', '#7e22ce', '#0891b2', '#10b981', '#f59e0b'] }]
+          },
+          options: { animation: { duration: 250 }, responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } } }
+        });
+      }
+    }
+
+    // ==================== 1. DASHBOARD ====================
+    function renderDashboard(container) {
+      const m = calculateMetrics();
+      container.innerHTML = `
+        <div class="space-y-6">
+          <!-- ACCIONES RÁPIDAS 1-TOQUE -->
+          <div class="grid grid-cols-4 gap-2 sm:gap-3">
+            <button onclick="window.navigate('ventas')" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 shadow-xs transition">
+              <i data-lucide="shopping-cart" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+              <span class="text-[11px] sm:text-xs font-bold">Vender</span>
+            </button>
+            <button onclick="window.openWalkieModal()" class="bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 active:scale-95 text-white rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 shadow-xs transition">
+              <i data-lucide="mic" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+              <span class="text-[11px] sm:text-xs font-bold">Dictar IA</span>
+            </button>
+            <button onclick="window.navigate('gastos')" class="bg-white border border-slate-200 hover:bg-rose-50 active:scale-95 text-rose-600 rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 transition">
+              <i data-lucide="receipt" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+              <span class="text-[11px] sm:text-xs font-bold">Gasto</span>
+            </button>
+            <button onclick="window.navigate('compras')" class="bg-white border border-slate-200 hover:bg-emerald-50 active:scale-95 text-emerald-700 rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 transition">
+              <i data-lucide="truck" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+              <span class="text-[11px] sm:text-xs font-bold">Compra</span>
+            </button>
+          </div>
+
+          ${state.products.length === 0 ? `
+            <div class="bg-indigo-50 border border-indigo-200 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h3 class="font-extrabold text-indigo-950 text-sm sm:text-base">Tu negocio está listo para operar</h3>
+                <p class="text-xs text-indigo-700 mt-0.5">Agrega tus productos reales en Inventario o carga un escenario de ejemplo para probar todas las funciones al instante.</p>
+              </div>
+              <button onclick="window.loadDemoScenario()" class="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-bold shrink-0 shadow-xs hover:bg-indigo-700">Cargar Datos de Prueba</button>
+            </div>
+          ` : ''}
+
+          <!-- BLOQUE 1: DINERO DISPONIBLE REAL -->
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">Dinero Disponible Real</h2>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div class="bg-slate-900 text-white rounded-3xl p-4 sm:p-5 shadow-md">
+                <div class="text-xs text-slate-400 font-medium">Total en Cajas y Cuentas</div>
+                <div class="text-xl sm:text-2xl font-extrabold mt-1 text-emerald-400">${fmt(m.totalCash)}</div>
+                <div class="text-[11px] text-slate-400 mt-1">${state.accounts.length} cuentas activas</div>
+              </div>
+              <div class="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5">
+                <div class="text-xs text-slate-500 font-medium">Efectivo en Caja</div>
+                <div class="text-xl sm:text-2xl font-extrabold mt-1 text-slate-900">${fmt(m.efectivo)}</div>
+                <div class="text-[11px] text-emerald-600 font-semibold mt-1">Liquidez física</div>
+              </div>
+              <div class="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5">
+                <div class="text-xs text-slate-500 font-medium">Cuenta Yape</div>
+                <div class="text-xl sm:text-2xl font-extrabold mt-1 text-purple-700">${fmt(m.yape)}</div>
+                <div class="text-[11px] text-slate-400 mt-1">Digital</div>
+              </div>
+              <div class="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5">
+                <div class="text-xs text-slate-500 font-medium">Cuenta Plin</div>
+                <div class="text-xl sm:text-2xl font-extrabold mt-1 text-cyan-600">${fmt(m.plin)}</div>
+                <div class="text-[11px] text-slate-400 mt-1">Digital</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLOQUE 2: VENTAS Y RENTABILIDAD -->
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">Ventas y Rentabilidad Real</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+                <div class="text-[11px] text-slate-500">Ventas Hoy</div>
+                <div class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">${fmt(m.salesToday)}</div>
+              </div>
+              <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+                <div class="text-[11px] text-slate-500">Ventas Semana</div>
+                <div class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">${fmt(m.salesWeek)}</div>
+              </div>
+              <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+                <div class="text-[11px] text-slate-500">Ventas Mes</div>
+                <div class="text-base sm:text-lg font-extrabold text-indigo-600 mt-1">${fmt(m.salesMonth)}</div>
+              </div>
+              <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+                <div class="text-[11px] text-slate-500">Ganancia Bruta</div>
+                <div class="text-base sm:text-lg font-extrabold text-emerald-600 mt-1">${fmt(m.grossProfit)}</div>
+              </div>
+              <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+                <div class="text-[11px] text-slate-500">Gastos Operativos</div>
+                <div class="text-base sm:text-lg font-extrabold text-rose-600 mt-1">${fmt(m.totalExpenses)}</div>
+              </div>
+              <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+                <div class="text-[11px] text-emerald-800 font-semibold">Ganancia Neta</div>
+                <div class="text-base sm:text-lg font-extrabold text-emerald-700 mt-1">${fmt(m.netProfit)}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLOQUE 3: INVENTARIO Y DEUDAS -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+              <div class="text-[11px] text-slate-500">Inventario (Costo)</div>
+              <div class="text-base font-extrabold text-slate-800 mt-1">${fmt(m.invCostValue)}</div>
+            </div>
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+              <div class="text-[11px] text-slate-500">Inventario (Venta)</div>
+              <div class="text-base font-extrabold text-indigo-600 mt-1">${fmt(m.invSaleValue)}</div>
+            </div>
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+              <div class="text-[11px] text-slate-500">Total Compras</div>
+              <div class="text-base font-extrabold text-slate-800 mt-1">${fmt(m.totalPurchases)}</div>
+            </div>
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+              <div class="text-[11px] text-slate-500">Por Cobrar</div>
+              <div class="text-base font-extrabold text-amber-600 mt-1">${fmt(m.receivables)}</div>
+            </div>
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+              <div class="text-[11px] text-slate-500">Por Pagar</div>
+              <div class="text-base font-extrabold text-rose-600 mt-1">${fmt(m.payables)}</div>
+            </div>
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-4">
+              <div class="text-[11px] text-slate-500">Bajo Stock / Agotados</div>
+              <div class="text-base font-extrabold text-slate-900 mt-1">${m.lowStockProducts.length} / <span class="text-rose-600">${m.outOfStockProducts.length}</span></div>
+            </div>
+          </div>
+
+          <!-- GRÁFICOS + ALERTAS INTELIGENTES -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-5">
+              <h3 class="font-bold text-slate-800 text-sm mb-3">Evolución de Ventas, Ganancias y Gastos (Últimos 7 días)</h3>
+              <div class="h-64"><canvas id="chart-evolution"></canvas></div>
+            </div>
+
+            <div class="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-col justify-between space-y-4">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm mb-3 flex items-center gap-2"><i data-lucide="bell-ring" class="w-4 h-4 text-amber-500"></i> Alertas y Reposición Sugerida</h3>
+                ${m.alerts.length === 0 && m.restockSuggestions.length === 0 ? `
+                  <div class="text-xs text-slate-400 py-8 text-center">Todo en orden. Sin alertas críticas hoy.</div>
+                ` : `
+                  <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
+                    ${m.alerts.map(a => `
+                      <div class="p-3 rounded-2xl text-xs ${a.level === 'high' ? 'bg-rose-50 text-rose-800 border border-rose-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                        <div class="font-bold">${esc(a.title)}</div>
+                        <div class="opacity-80 mt-0.5 truncate">${esc(a.desc)}</div>
+                      </div>
+                    `).join('')}
+                    ${m.restockSuggestions.slice(0, 3).map(s => `
+                      <div class="p-3 rounded-2xl text-xs bg-indigo-50/70 text-indigo-900 border border-indigo-100 flex justify-between items-center">
+                        <div>
+                          <div class="font-bold">Reponer: ${esc(s.product.name)}</div>
+                          <div class="text-[11px] text-indigo-600">Stock: ${s.product.stock} · Sugerido: +${s.suggestedQty}</div>
+                        </div>
+                        <button onclick="window.navigate('compras')" class="px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-[11px] font-bold">Comprar</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+              <div class="h-36"><canvas id="chart-accounts"></canvas></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Renderizar gráficos en el siguiente frame para no bloquear el inicio
+      requestAnimationFrame(() => drawDashboardChartsWhenReady());
+    }
+
+    // ==================== 2. VENTAS (POS + HISTORIAL) ====================
+    function buildPosCatalogHtml() {
+      const q = posSearch.trim().toLowerCase();
+      const filteredProds = state.products.filter(p =>
+        !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.aliases || '').toLowerCase().includes(q)
+      );
+      if (filteredProds.length === 0) {
+        return `<div class="text-center py-10 text-slate-400 text-sm">No se encontraron productos. Agrégalos en Inventario.</div>`;
+      }
+      return `
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[55vh] overflow-y-auto pr-1">
+          ${filteredProds.map(p => `
+            <button onclick="window.posAddItem('${p.id}')" ${p.stock <= 0 ? 'disabled' : ''} class="text-left p-3.5 rounded-2xl border transition active:scale-95 flex flex-col justify-between ${p.stock <= 0 ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed' : 'bg-white border-slate-200 hover:border-indigo-400 hover:shadow-md'}">
+              <div class="flex items-start gap-2">
+                ${p.photo ? `<img src="${p.photo}" alt="" class="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-100" />` : ''}
+                <div class="min-w-0 flex-1">
+                  <div class="text-[10px] font-mono text-slate-400 truncate">${esc(p.sku)}</div>
+                  <div class="text-sm font-bold text-slate-800 line-clamp-2 mt-0.5 leading-snug">${esc(p.name)}</div>
+                </div>
+              </div>
+              <div class="mt-3 flex items-end justify-between">
+                <span class="text-base font-extrabold text-indigo-600">${fmt(p.salePrice)}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg ${p.stock <= p.minStock ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'}">${p.stock} ${esc(p.unit.slice(0, 4))}</span>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function buildSalesHistoryRowsHtml() {
+      const filteredSales = state.sales.filter(s => {
+        if (salesHistoryFilter.search) {
+          const q = salesHistoryFilter.search.toLowerCase();
+          if (!s.code.toLowerCase().includes(q) && !s.items.some(i => i.name.toLowerCase().includes(q)) && !(s.customerName || '').toLowerCase().includes(q)) return false;
+        }
+        if (salesHistoryFilter.method !== 'ALL' && !s.payments.some(p => p.accountName === salesHistoryFilter.method)) return false;
+        if (salesHistoryFilter.date && s.timestamp.slice(0, 10) !== salesHistoryFilter.date) return false;
+        return true;
+      });
+      const countEl = document.getElementById('sales-history-count');
+      if (countEl) countEl.textContent = filteredSales.length;
+
+      if (filteredSales.length === 0) return `<tr><td colspan="7" class="py-8 text-center text-slate-400">No hay ventas registradas</td></tr>`;
+      return filteredSales.slice(0, 60).map(s => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 px-3">
+            <div class="font-bold text-slate-800">${esc(s.code)}</div>
+            <div class="text-[11px] text-slate-400">${fmtDateTime(s.timestamp)}</div>
+          </td>
+          <td class="py-3 px-3 text-xs text-slate-600 max-w-xs">${s.items.map(i => `${i.qty}x ${esc(i.name)}`).join(', ')}</td>
+          <td class="py-3 px-3 text-xs">
+            ${s.payments.map(p => `<span class="inline-block bg-slate-100 px-2 py-0.5 rounded-md mr-1">${esc(p.accountName)}: ${fmt(p.amount)}</span>`).join('')}
+            ${s.creditAmount > 0 ? `<span class="inline-block bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md">Crédito: ${fmt(s.creditAmount)}</span>` : ''}
+          </td>
+          <td class="py-3 px-3 text-right font-bold text-slate-800">${fmt(s.total)}</td>
+          <td class="py-3 px-3 text-right font-semibold text-emerald-600">${s.status === 'ACTIVA' ? fmt(s.profit) : 'S/ 0.00'}</td>
+          <td class="py-3 px-3 text-center">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${s.status === 'ACTIVA' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${esc(s.status)}</span>
+          </td>
+          <td class="py-3 px-3 text-right">
+            ${s.status === 'ACTIVA' ? `<button onclick="window.openVoidSaleModal('${s.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Anular / Devolver</button>` : `<span class="text-[11px] text-slate-400">${esc(s.voidReason || '')}</span>`}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updatePosCreditBox() {
+      const subtotal = round2(posCart.reduce((s, i) => s + i.qty * i.unitPrice, 0));
+      const total = Math.max(0, round2(subtotal - posDiscount));
+      const paidSum = round2(posPayments.reduce((s, p) => s + Number(p.amount || 0), 0));
+      const creditRemainder = round2(total - paidSum);
+      const box = document.getElementById('pos-credit-box');
+      if (!box) return;
+      if (creditRemainder > 0.01) {
+        box.classList.remove('hidden');
+        const amtEl = document.getElementById('pos-credit-amt');
+        if (amtEl) amtEl.textContent = fmt(creditRemainder);
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function renderVentas(container) {
+      const subtotal = round2(posCart.reduce((s, i) => s + i.qty * i.unitPrice, 0));
+      const totalCost = round2(posCart.reduce((s, i) => s + i.qty * i.avgCost, 0));
+      const total = Math.max(0, round2(subtotal - posDiscount));
+      const estProfit = round2(total - totalCost);
+
+      if (posPayments.length === 1 && !posPaymentManual) posPayments[0].amount = total;
+      const paidSum = round2(posPayments.reduce((s, p) => s + Number(p.amount || 0), 0));
+      const creditRemainder = round2(total - paidSum);
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 space-y-4">
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xs">
+              <div class="relative mb-4">
+                <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
+                <input id="pos-search-inp" type="text" value="${esc(posSearch)}" oninput="window.posSetSearch(this.value)" placeholder="Buscar producto por nombre, apodo o SKU..." class="w-full pl-11 pr-4 py-3 bg-slate-100 rounded-2xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 transition" />
+              </div>
+              <div id="pos-catalog-grid">${buildPosCatalogHtml()}</div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2"><i data-lucide="shopping-bag" class="w-5 h-5 text-indigo-600"></i> Carrito de Venta</h3>
+                ${posCart.length ? `<button onclick="window.posClearCart()" class="text-xs text-rose-500 font-semibold hover:underline">Limpiar</button>` : ''}
+              </div>
+
+              ${posCart.length === 0 ? `
+                <div class="py-10 text-center text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-2xl">Toca un producto para agregarlo a la venta</div>
+              ` : `
+                <div class="space-y-2.5 max-h-60 overflow-y-auto mb-4 pr-1">
+                  ${posCart.map((item, idx) => `
+                    <div class="p-3 bg-slate-50 rounded-2xl flex items-center justify-between gap-2">
+                      <div class="min-w-0 flex-1">
+                        <div class="text-sm font-bold text-slate-800 truncate">${esc(item.name)}</div>
+                        <div class="flex items-center gap-2 mt-1">
+                          <span class="text-xs text-slate-500">${fmt(item.unitPrice)} c/u</span>
+                          <button onclick="window.posEditPrice(${idx})" class="text-[11px] text-indigo-600 font-semibold hover:underline">Cambiar precio</button>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5">
+                        <button onclick="window.posUpdateQty(${idx}, -1)" class="w-9 h-9 rounded-xl bg-white border border-slate-200 font-bold text-slate-700 active:scale-95">-</button>
+                        <input type="number" step="any" value="${item.qty}" onchange="window.posSetQty(${idx}, this.value)" class="w-12 text-center text-sm font-bold bg-white border border-slate-200 rounded-xl py-1.5" />
+                        <button onclick="window.posUpdateQty(${idx}, 1)" class="w-9 h-9 rounded-xl bg-white border border-slate-200 font-bold text-slate-700 active:scale-95">+</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <div class="border-t border-slate-100 pt-3 space-y-2 text-sm">
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-500">Descuento (S/):</span>
+                    <input type="number" min="0" step="0.5" value="${posDiscount}" onchange="window.posSetDiscount(this.value)" class="w-24 text-right px-2.5 py-1 bg-slate-100 rounded-xl font-semibold outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                  <div class="flex items-center justify-between text-base font-extrabold text-slate-900">
+                    <span>TOTAL A COBRAR</span>
+                    <span class="text-xl text-indigo-600">${fmt(total)}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs font-semibold ${estProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'} bg-emerald-50/70 px-3 py-1.5 rounded-xl">
+                    <span>Ganancia real estimada:</span>
+                    <span>${fmt(estProfit)}</span>
+                  </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase text-slate-500">Pago Rápido / Combinado</span>
+                    <button onclick="window.posAddPaymentSplit()" class="text-xs font-semibold text-indigo-600 hover:underline">+ Dividir pago</button>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${state.accounts.slice(0, 3).map(a => `
+                      <button onclick="window.posQuickPay('${a.id}', ${total})" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${posPayments.length === 1 && posPayments[0].accountId === a.id && posPayments[0].amount === total ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${esc(a.name)}</button>
+                    `).join('')}
+                    <button onclick="window.posQuickPay('CREDITO', 0)" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${paidSum === 0 ? 'bg-amber-500 text-white border-amber-500' : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'}">Todo Fiado</button>
+                  </div>
+                  ${posPayments.map((pay, idx) => `
+                    <div class="flex items-center gap-2">
+                      <select onchange="window.posUpdatePayment(${idx}, 'accountId', this.value)" class="flex-1 px-3 py-2.5 bg-slate-100 rounded-xl text-sm font-medium outline-none">
+                        ${state.accounts.map(a => `<option value="${a.id}" ${pay.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+                      </select>
+                      <input type="number" step="0.1" min="0" value="${pay.amount}" oninput="window.posUpdatePayment(${idx}, 'amount', this.value)" class="w-28 px-3 py-2.5 bg-slate-100 rounded-xl text-sm font-bold text-right outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500" />
+                      ${posPayments.length > 1 ? `<button onclick="window.posRemovePayment(${idx})" class="p-2 text-rose-500 hover:bg-rose-50 rounded-xl"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+                    </div>
+                  `).join('')}
+
+                  <div id="pos-credit-box" class="${creditRemainder > 0.01 ? '' : 'hidden'} p-3 bg-amber-50 border border-amber-200 rounded-2xl space-y-2">
+                    <div class="text-xs font-bold text-amber-800">Saldo a Crédito (Por Cobrar): <span id="pos-credit-amt">${fmt(creditRemainder)}</span></div>
+                    <input type="text" placeholder="Nombre del cliente *" value="${esc(posCustomerName)}" oninput="window.posSetCustomer(this.value)" class="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs outline-none" />
+                    <input type="date" value="${esc(posDueDate)}" onchange="window.posSetDueDate(this.value)" class="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs outline-none" />
+                  </div>
+
+                  <button onclick="window.posCompleteSale()" class="w-full py-3.5 mt-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-base shadow-lg shadow-indigo-200 active:scale-[0.98] transition">
+                    Registrar Venta · ${fmt(total)}
+                  </button>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 bg-white border border-slate-200/80 rounded-3xl p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <h3 class="font-bold text-slate-800">Historial de Ventas (<span id="sales-history-count">${state.sales.length}</span>)</h3>
+            <div class="flex flex-wrap gap-2">
+              <input type="text" placeholder="Buscar código, producto..." value="${esc(salesHistoryFilter.search)}" oninput="window.salesSetFilter('search', this.value)" class="px-3 py-2 bg-slate-100 rounded-xl text-xs outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500" />
+              <input type="date" value="${esc(salesHistoryFilter.date)}" onchange="window.salesSetFilter('date', this.value)" class="px-3 py-2 bg-slate-100 rounded-xl text-xs outline-none" />
+              <select onchange="window.salesSetFilter('method', this.value)" class="px-3 py-2 bg-slate-100 rounded-xl text-xs outline-none">
+                <option value="ALL">Todos los pagos</option>
+                ${state.accounts.map(a => `<option value="${esc(a.name)}" ${salesHistoryFilter.method === a.name ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="text-xs uppercase text-slate-400 border-b border-slate-100">
+                <tr>
+                  <th class="py-2.5 px-3">Código / Fecha</th>
+                  <th class="py-2.5 px-3">Productos</th>
+                  <th class="py-2.5 px-3">Pago</th>
+                  <th class="py-2.5 px-3 text-right">Total</th>
+                  <th class="py-2.5 px-3 text-right">Ganancia</th>
+                  <th class="py-2.5 px-3 text-center">Estado</th>
+                  <th class="py-2.5 px-3 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="sales-history-tbody" class="divide-y divide-slate-100">${buildSalesHistoryRowsHtml()}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    window.posSetSearch = (v) => { posSearch = v; const g = document.getElementById('pos-catalog-grid'); if (g) g.innerHTML = buildPosCatalogHtml(); };
+    window.salesSetFilter = (k, v) => { salesHistoryFilter[k] = v; const tb = document.getElementById('sales-history-tbody'); if (tb) tb.innerHTML = buildSalesHistoryRowsHtml(); };
+    window.posSetCustomer = (v) => { posCustomerName = v; };
+    window.posSetDueDate = (v) => { posDueDate = v; };
+    window.posSetDiscount = (v) => { posDiscount = Math.max(0, Number(v || 0)); posPaymentManual = false; renderApp(); };
+    window.posClearCart = () => { posCart = []; posDiscount = 0; posPaymentManual = false; posPayments = [{ accountId: state.accounts[0]?.id || 'acc_efectivo', amount: 0 }]; renderApp(); };
+    window.posQuickPay = (accountId, amount) => {
+      if (accountId === 'CREDITO') { posPaymentManual = true; posPayments = [{ accountId: state.accounts[0]?.id || 'acc_efectivo', amount: 0 }]; }
+      else { posPaymentManual = false; posPayments = [{ accountId, amount }]; }
+      renderApp();
+    };
+    window.posAddItem = (prodId) => {
+      const p = state.products.find(x => x.id === prodId);
+      if (!p || p.stock <= 0) return toast('Producto sin stock', 'error');
+      const existing = posCart.find(i => i.productId === prodId);
+      if (existing) {
+        if (existing.qty + 1 > p.stock) return toast(`Stock máximo: ${p.stock}`, 'warning');
+        existing.qty = round2(existing.qty + 1);
+      } else {
+        posCart.push({ productId: p.id, name: p.name, sku: p.sku, qty: 1, unitPrice: p.salePrice, avgCost: p.avgCost, maxStock: p.stock });
+      }
+      posPaymentManual = false;
+      renderApp();
+    };
+    window.posUpdateQty = (idx, delta) => {
+      const item = posCart[idx];
+      if (!item) return;
+      const next = round2(item.qty + delta);
+      if (next <= 0) posCart.splice(idx, 1);
+      else if (next > item.maxStock) return toast(`Stock máximo: ${item.maxStock}`, 'warning');
+      else item.qty = next;
+      posPaymentManual = false;
+      renderApp();
+    };
+    window.posSetQty = (idx, val) => {
+      const item = posCart[idx];
+      const n = round2(Number(val));
+      if (!item) return;
+      if (n <= 0) posCart.splice(idx, 1);
+      else if (n > item.maxStock) { toast(`Stock máximo: ${item.maxStock}`, 'warning'); item.qty = item.maxStock; }
+      else item.qty = n;
+      posPaymentManual = false;
+      renderApp();
+    };
+    window.posEditPrice = (idx) => {
+      const item = posCart[idx];
+      if (!item) return;
+      requireSensitiveAuth('Modificar precio en venta', () => {
+        openModal('Modificar Precio Unitario', `
+          <div class="space-y-4">
+            <div class="text-sm font-bold text-slate-800">${esc(item.name)}</div>
+            <input id="new-pos-price" type="number" step="0.1" value="${item.unitPrice}" class="w-full px-4 py-3 bg-slate-100 rounded-2xl text-lg font-extrabold outline-none" />
+            <button id="save-pos-price" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm">Aplicar Precio</button>
+          </div>
+        `);
+        document.getElementById('save-pos-price').onclick = () => {
+          const val = Number(document.getElementById('new-pos-price').value);
+          if (val >= 0) { item.unitPrice = round2(val); posPaymentManual = false; window.closeModal(); renderApp(); }
+        };
+      });
+    };
+    window.posAddPaymentSplit = () => {
+      const altAcc = state.accounts.find(a => !posPayments.some(p => p.accountId === a.id)) || state.accounts[0];
+      posPaymentManual = true;
+      posPayments.push({ accountId: altAcc.id, amount: 0 });
+      renderApp();
+    };
+    window.posRemovePayment = (idx) => { posPayments.splice(idx, 1); renderApp(); };
+    window.posUpdatePayment = (idx, field, val) => {
+      if (field === 'amount') { posPaymentManual = true; posPayments[idx].amount = Math.max(0, Number(val || 0)); updatePosCreditBox(); }
+      else posPayments[idx].accountId = val;
+    };
+    window.posCompleteSale = () => {
+      try {
+        const code = executeSaleTransaction({ items: posCart, discount: posDiscount, payments: posPayments, customerName: posCustomerName, dueDate: posDueDate });
+        posCart = []; posDiscount = 0; posPaymentManual = false; posCustomerName = ''; posDueDate = '';
+        posPayments = [{ accountId: state.accounts[0]?.id || 'acc_efectivo', amount: 0 }];
+        toast(`Venta ${code} registrada con éxito`);
+        renderApp();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    window.openVoidSaleModal = (saleId) => {
+      const sale = state.sales.find(s => s.id === saleId);
+      if (!sale) return;
+      requireSensitiveAuth(`Anular venta ${sale.code}`, () => {
+        openModal(`Anular / Devolver ${sale.code}`, `
+          <div class="space-y-4 text-sm">
+            <p class="text-slate-600">Se devolverá el stock al inventario y se revertirá el dinero cobrado (${fmt(sale.total)}) generando un registro de auditoría.</p>
+            <input id="void-reason" type="text" placeholder="Motivo de anulación o devolución *" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+            <button id="confirm-void-btn" class="w-full py-3 rounded-2xl bg-rose-600 text-white font-bold">Confirmar Anulación</button>
+          </div>
+        `);
+        document.getElementById('confirm-void-btn').onclick = () => {
+          const reason = document.getElementById('void-reason').value.trim();
+          if (!reason) return toast('Ingresa un motivo', 'error');
+          sale.status = 'ANULADA';
+          sale.voidReason = reason;
+          for (const item of sale.items) {
+            const prod = state.products.find(p => p.id === item.productId);
+            if (prod) {
+              const before = prod.stock;
+              prod.stock = round2(before + item.qty);
+              addKardexEntry({ productId: prod.id, type: 'DEVOLUCION_VENTA', qtyChange: item.qty, stockBefore: before, stockAfter: prod.stock, unitCost: item.avgCost, reason: `Anulación ${sale.code}: ${reason}`, refId: sale.id });
+            }
+          }
+          for (const pay of sale.payments) {
+            addCashMovement({ type: 'DEVOLUCION_VENTA', amount: pay.amount, accountId: pay.accountId, category: 'Devoluciones', description: `Anulación ${sale.code}: ${reason}`, refId: sale.id });
+          }
+          addAudit('VENTA_ANULADA', `${sale.code} anulada (${reason})`);
+          saveState();
+          window.closeModal();
+          toast(`Venta ${sale.code} anulada`);
+          renderApp();
+        };
+      });
+    };
+
+    // ==================== 3. INVENTARIO Y KARDEX ====================
+    let pendingProductPhoto = null;
+
+    function buildInvTableRowsHtml() {
+      const q = invSearch.trim().toLowerCase();
+      const filtered = state.products.filter(p =>
+        !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q) || (p.aliases || '').toLowerCase().includes(q)
+      );
+      if (filtered.length === 0) return `<tr><td colspan="7" class="py-8 text-center text-slate-400">No hay productos que coincidan</td></tr>`;
+      return filtered.map(p => {
+        const unitProfit = round2(p.salePrice - p.avgCost);
+        const margin = p.salePrice > 0 ? round2((unitProfit / p.salePrice) * 100) : 0;
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-2.5">
+                ${p.photo ? `<img src="${p.photo}" alt="" class="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-100" />` : ''}
+                <div>
+                  <div class="font-bold text-slate-800">${esc(p.name)}</div>
+                  <div class="text-[11px] text-slate-400">${esc(p.sku)} · ${esc(p.category || 'General')} · ${esc(p.provider || '-')}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3 px-3">
+              <span class="px-2.5 py-1 rounded-xl text-xs font-bold ${p.stock <= 0 ? 'bg-rose-100 text-rose-700' : p.stock <= p.minStock ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">
+                ${p.stock} ${esc(p.unit)}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-right font-medium text-slate-600">${fmt(p.avgCost)}</td>
+            <td class="py-3 px-3 text-right font-bold text-indigo-600">${fmt(p.salePrice)}</td>
+            <td class="py-3 px-3 text-right text-xs">
+              <div class="font-bold text-emerald-600">${fmt(unitProfit)}</div>
+              <div class="text-slate-400">${margin}%</div>
+            </td>
+            <td class="py-3 px-3 text-right font-semibold text-slate-700">${fmt(p.stock * p.avgCost)}</td>
+            <td class="py-3 px-3 text-right">
+              <button onclick="window.openProductModal('${p.id}')" class="text-xs font-semibold text-indigo-600 hover:underline mr-2">Editar</button>
+              <button onclick="window.openStockAdjustModal('${p.id}')" class="text-xs font-semibold text-slate-500 hover:underline">Ajustar</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderInventario(container) {
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex bg-slate-200/70 p-1 rounded-2xl w-fit">
+              <button onclick="window.setInvTab('catalogo')" class="px-4 py-2 rounded-xl text-sm font-bold transition ${invTab === 'catalogo' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">Catálogo (${state.products.length})</button>
+              <button onclick="window.setInvTab('kardex')" class="px-4 py-2 rounded-xl text-sm font-bold transition ${invTab === 'kardex' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">Kardex / Movimientos (${state.kardex.length})</button>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="window.openStockAdjustModal()" class="px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition">Ajuste de Stock</button>
+              <button onclick="window.openProductModal()" class="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm font-bold shadow-xs hover:bg-indigo-700 transition">+ Nuevo Producto</button>
+            </div>
+          </div>
+
+          ${invTab === 'catalogo' ? `
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-4">
+              <input type="text" value="${esc(invSearch)}" oninput="window.setInvSearch(this.value)" placeholder="Filtrar por nombre, SKU, apodo o categoría..." class="w-full sm:w-80 px-4 py-2.5 bg-slate-100 rounded-2xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 mb-4" />
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="text-xs uppercase text-slate-400 border-b border-slate-100">
+                    <tr>
+                      <th class="py-2.5 px-3">Producto / SKU</th>
+                      <th class="py-2.5 px-3">Stock</th>
+                      <th class="py-2.5 px-3 text-right">Costo Prom.</th>
+                      <th class="py-2.5 px-3 text-right">Precio Venta</th>
+                      <th class="py-2.5 px-3 text-right">Ganancia / Margen</th>
+                      <th class="py-2.5 px-3 text-right">Invertido</th>
+                      <th class="py-2.5 px-3 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inv-table-body" class="divide-y divide-slate-100">${buildInvTableRowsHtml()}</tbody>
+                </table>
+              </div>
+            </div>
+          ` : `
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-4 overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="text-xs uppercase text-slate-400 border-b border-slate-100">
+                  <tr>
+                    <th class="py-2.5 px-3">Fecha</th>
+                    <th class="py-2.5 px-3">Producto</th>
+                    <th class="py-2.5 px-3">Movimiento</th>
+                    <th class="py-2.5 px-3 text-right">Cant.</th>
+                    <th class="py-2.5 px-3 text-right">Saldo</th>
+                    <th class="py-2.5 px-3">Motivo</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.kardex.slice(0, 100).map(k => `
+                    <tr>
+                      <td class="py-2.5 px-3 text-slate-500">${fmtDateTime(k.timestamp)}</td>
+                      <td class="py-2.5 px-3 font-bold text-slate-800">${esc(k.productName)}</td>
+                      <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${k.qtyChange >= 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${esc(k.type)}</span></td>
+                      <td class="py-2.5 px-3 text-right font-bold ${k.qtyChange >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${k.qtyChange >= 0 ? '+' : ''}${k.qtyChange}</td>
+                      <td class="py-2.5 px-3 text-right font-semibold">${k.stockAfter}</td>
+                      <td class="py-2.5 px-3 text-slate-600">${esc(k.reason)}</td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">Sin movimientos en Kardex</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    window.setInvTab = (t) => { invTab = t; renderApp(); };
+    window.setInvSearch = (v) => { invSearch = v; const tb = document.getElementById('inv-table-body'); if (tb) tb.innerHTML = buildInvTableRowsHtml(); };
+    window.handleProductPhotoUpload = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 160;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          pendingProductPhoto = canvas.toDataURL('image/jpeg', 0.72);
+          const preview = document.getElementById('p-photo-preview');
+          if (preview) { preview.src = pendingProductPhoto; preview.classList.remove('hidden'); }
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.openProductModal = (prodId = null) => {
+      const p = prodId ? state.products.find(x => x.id === prodId) : null;
+      pendingProductPhoto = p?.photo || null;
+      const autoSku = p ? p.sku : `SKU-${String(state.products.length + 1).padStart(4, '0')}`;
+      openModal(p ? 'Editar Producto' : 'Nuevo Producto', `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
+          <div class="sm:col-span-2 flex items-center gap-3">
+            <img id="p-photo-preview" src="${pendingProductPhoto || ''}" class="${pendingProductPhoto ? '' : 'hidden'} w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0" />
+            <div class="flex-1">
+              <label class="block text-xs font-bold text-slate-500 mb-1">Nombre del producto *</label>
+              <input id="p-name" type="text" value="${esc(p?.name || '')}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <label class="mt-5 px-3 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-600 cursor-pointer shrink-0 flex items-center gap-1">
+              <i data-lucide="image" class="w-4 h-4"></i> Foto
+              <input type="file" accept="image/*" onchange="window.handleProductPhotoUpload(event)" class="hidden" />
+            </label>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-500 mb-1">Apodos / Palabras clave para voz IA</label>
+            <input id="p-aliases" type="text" value="${esc(p?.aliases || '')}" placeholder="Ej: tiner, disolvente, botella" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Código / SKU</label>
+            <input id="p-sku" type="text" value="${esc(autoSku)}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Categoría</label>
+            <input id="p-cat" type="text" value="${esc(p?.category || 'General')}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Costo Unitario (S/)</label>
+            <input id="p-cost" type="number" step="0.01" value="${p?.avgCost ?? 0}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Precio Venta (S/) *</label>
+            <input id="p-price" type="number" step="0.01" value="${p?.salePrice ?? 0}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          ${!p ? `
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Stock Inicial</label>
+              <input id="p-stock" type="number" step="any" value="0" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+            </div>
+          ` : ''}
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Unidad de Medida</label>
+            <select id="p-unit" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+              ${state.units.map(u => `<option value="${esc(u)}" ${p?.unit === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Stock Mínimo</label>
+            <input id="p-min" type="number" step="any" value="${p?.minStock ?? 5}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Proveedor Habitual</label>
+            <input id="p-prov" type="text" value="${esc(p?.provider || '')}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <div class="sm:col-span-2 pt-2">
+            <button onclick="window.saveProduct('${prodId || ''}')" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold">Guardar Producto</button>
+          </div>
+        </div>
+      `);
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.saveProduct = (prodId) => {
+      const name = document.getElementById('p-name').value.trim();
+      const sku = document.getElementById('p-sku').value.trim() || `SKU-${Date.now()}`;
+      const category = document.getElementById('p-cat').value.trim() || 'General';
+      const avgCost = round2(Number(document.getElementById('p-cost').value || 0));
+      const salePrice = round2(Number(document.getElementById('p-price').value || 0));
+      const unit = document.getElementById('p-unit').value;
+      const minStock = round2(Number(document.getElementById('p-min').value || 0));
+      const provider = document.getElementById('p-prov').value.trim();
+      const aliases = document.getElementById('p-aliases').value.trim();
+      if (!name) return toast('Ingresa el nombre del producto', 'error');
+
+      if (prodId) {
+        const p = state.products.find(x => x.id === prodId);
+        if (!p) return;
+        if (p.salePrice !== salePrice || p.avgCost !== avgCost) {
+          p.priceHistory = p.priceHistory || [];
+          p.priceHistory.unshift({ date: new Date().toISOString(), avgCost, salePrice, note: 'Edición manual' });
+        }
+        Object.assign(p, { name, sku, category, avgCost, salePrice, unit, minStock, provider, aliases, photo: pendingProductPhoto });
+        addAudit('PRODUCTO_EDITADO', `Producto ${name} actualizado`);
+      } else {
+        const initialStock = round2(Number(document.getElementById('p-stock')?.value || 0));
+        const newId = uid('prod');
+        state.products.unshift({
+          id: newId, name, sku, category, avgCost, salePrice, unit, minStock, provider, aliases, photo: pendingProductPhoto,
+          stock: initialStock,
+          firstPurchaseDate: initialStock > 0 ? new Date().toISOString() : null,
+          lastPurchaseDate: initialStock > 0 ? new Date().toISOString() : null,
+          priceHistory: [{ date: new Date().toISOString(), avgCost, salePrice, note: 'Creación' }]
+        });
+        if (initialStock > 0) {
+          addKardexEntry({ productId: newId, type: 'AJUSTE', qtyChange: initialStock, stockBefore: 0, stockAfter: initialStock, unitCost: avgCost, reason: 'Stock inicial al crear producto' });
+        }
+        addAudit('PRODUCTO_CREADO', `Producto ${name} creado`);
+      }
+      saveState();
+      window.closeModal();
+      toast('Producto guardado');
+      renderApp();
+    };
+
+    window.openStockAdjustModal = (preselectedId = '') => {
+      if (!state.products.length) return toast('Primero crea productos en el catálogo', 'warning');
+      openModal('Ajuste / Movimiento de Inventario', `
+        <div class="space-y-3.5 text-sm">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Producto</label>
+            <select id="adj-prod" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+              ${state.products.map(p => `<option value="${p.id}" ${p.id === preselectedId ? 'selected' : ''}>${esc(p.name)} (Actual: ${p.stock})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Tipo de Movimiento</label>
+            <select id="adj-type" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+              <option value="ENTRADA_AJUSTE">Entrada (+ Aumentar stock)</option>
+              <option value="SALIDA_DANADO">Salida por Producto Dañado (-)</option>
+              <option value="SALIDA_PERDIDO">Salida por Producto Perdido (-)</option>
+              <option value="CORRECCION_EXACTA">Fijar Stock Exacto (Conteo físico)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Cantidad</label>
+            <input id="adj-qty" type="number" step="any" min="0" value="1" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-bold outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Motivo obligatorio *</label>
+            <input id="adj-reason" type="text" placeholder="Ej: Conteo físico semanal, envase roto..." class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <button onclick="window.saveStockAdjust()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold">Registrar Movimiento</button>
+        </div>
+      `);
+    };
+
+    window.saveStockAdjust = () => {
+      const prodId = document.getElementById('adj-prod').value;
+      const type = document.getElementById('adj-type').value;
+      const qty = round2(Number(document.getElementById('adj-qty').value || 0));
+      const reason = document.getElementById('adj-reason').value.trim();
+      if (!reason) return toast('Debes indicar el motivo del ajuste', 'error');
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const before = prod.stock;
+      let after = before;
+      let delta = 0;
+      if (type === 'ENTRADA_AJUSTE') { delta = qty; after = round2(before + qty); }
+      else if (type === 'CORRECCION_EXACTA') { after = qty; delta = round2(after - before); }
+      else { delta = -qty; after = Math.max(0, round2(before - qty)); }
+
+      prod.stock = after;
+      addKardexEntry({ productId: prod.id, type, qtyChange: delta, stockBefore: before, stockAfter: after, unitCost: prod.avgCost, reason });
+      addAudit('AJUSTE_STOCK', `${prod.name}: ${before} -> ${after} (${reason})`);
+      saveState();
+      window.closeModal();
+      toast('Stock actualizado y registrado en Kardex');
+      renderApp();
+    };
+
+    // ==================== 4. COMPRAS + ESCÁNER VISION IA ====================
+    function renderCompras(container) {
+      const subtotalAll = round2(purchaseCart.reduce((s, i) => s + i.subtotal, 0));
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-slate-800">Registrar Compra de Mercadería</h3>
+              <label class="px-3.5 py-2 rounded-2xl bg-violet-100 hover:bg-violet-200 text-violet-800 text-xs font-bold cursor-pointer flex items-center gap-1.5 transition">
+                <i data-lucide="camera" class="w-4 h-4"></i> Escanear Recibo con IA
+                <input type="file" accept="image/*" capture="environment" onchange="window.handlePurchasePhotoScan(event)" class="hidden" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-slate-50 p-4 rounded-2xl">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-500 mb-1">Producto del Catálogo</label>
+                <select id="pur-prod" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl outline-none">
+                  ${state.products.map(p => `<option value="${p.id}">${esc(p.name)} (Stock: ${p.stock} ${esc(p.unit)})</option>`).join('') || `<option value="">Crea productos en Inventario primero</option>`}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Cantidad de Cajas / Paquetes</label>
+                <input id="pur-packs" type="number" step="any" min="0.01" value="1" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Unidades por Caja/Paquete</label>
+                <input id="pur-upp" type="number" step="any" min="1" value="1" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Costo por Caja/Paquete (S/)</label>
+                <input id="pur-cost" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl font-bold outline-none" />
+              </div>
+              <div class="flex items-end">
+                <button onclick="window.purAddItem()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800">+ Agregar Ítem</button>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              ${purchaseCart.length === 0 ? `<div class="text-xs text-slate-400 text-center py-6">Agrega productos o escanea una nota de compra</div>` : purchaseCart.map((it, idx) => `
+                <div class="p-3 bg-slate-50 rounded-2xl flex items-center justify-between text-xs">
+                  <div>
+                    <div class="font-bold text-slate-800 text-sm">${esc(it.name)}</div>
+                    <div class="text-slate-500">${it.packs} × ${it.unitsPerPack} = <b>${it.totalUnits} unid</b> · Subtotal: <b>${fmt(it.subtotal)}</b></div>
+                  </div>
+                  <button onclick="window.purRemoveItem(${idx})" class="p-2 text-rose-500 hover:bg-rose-100 rounded-xl"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-5 space-y-3 text-sm h-fit">
+            <h3 class="font-bold text-slate-800">Datos de Pago y Flete</h3>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Proveedor</label>
+              <input id="pur-provider" type="text" placeholder="Nombre del proveedor" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Costo de Transporte / Flete (S/) — Se prorratea</label>
+              <input id="pur-freight" type="number" step="0.1" min="0" value="0" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-bold outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Estado del Pago</label>
+              <select id="pur-pay-status" onchange="document.getElementById('pur-partial-box').classList.toggle('hidden', this.value !== 'PARCIAL')" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+                <option value="PAGADO">Pagado al contado</option>
+                <option value="PARCIAL">Pago parcial (adelanto)</option>
+                <option value="CREDITO">Todo al crédito (Por pagar)</option>
+              </select>
+            </div>
+            <div id="pur-partial-box" class="hidden">
+              <label class="block text-xs font-bold text-slate-500 mb-1">Monto pagado ahora (S/)</label>
+              <input id="pur-paid-now" type="number" step="0.1" min="0" value="0" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-bold outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Cuenta de salida de dinero</label>
+              <select id="pur-account" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+                ${state.accounts.map(a => `<option value="${a.id}">${esc(a.name)} (${fmt(a.balance)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex justify-between font-extrabold text-base">
+              <span>Subtotal Mercadería:</span>
+              <span class="text-indigo-600">${fmt(subtotalAll)}</span>
+            </div>
+            <button onclick="window.purSave()" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md">Registrar Compra</button>
+          </div>
+        </div>
+
+        <div class="mt-6 bg-white border border-slate-200/80 rounded-3xl p-5 overflow-x-auto">
+          <h3 class="font-bold text-slate-800 mb-3">Historial de Compras (${state.purchases.length})</h3>
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="text-xs uppercase text-slate-400 border-b border-slate-100">
+              <tr>
+                <th class="py-2 px-3">Fecha</th>
+                <th class="py-2 px-3">Proveedor</th>
+                <th class="py-2 px-3">Detalle</th>
+                <th class="py-2 px-3 text-right">Flete</th>
+                <th class="py-2 px-3 text-right">Total</th>
+                <th class="py-2 px-3 text-center">Estado</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${state.purchases.slice(0, 40).map(p => `
+                <tr>
+                  <td class="py-2.5 px-3 text-slate-500">${fmtDateTime(p.timestamp)}</td>
+                  <td class="py-2.5 px-3 font-bold text-slate-800">${esc(p.provider)}</td>
+                  <td class="py-2.5 px-3 text-slate-600">${p.items.map(i => `${i.totalUnits}x ${esc(i.name)}`).join(', ')}</td>
+                  <td class="py-2.5 px-3 text-right">${fmt(p.freight)}</td>
+                  <td class="py-2.5 px-3 text-right font-bold">${fmt(p.total)}</td>
+                  <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100">${esc(p.status)}</span></td>
+                </tr>
+              `).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">Sin compras registradas</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.purAddItem = () => {
+      const prodId = document.getElementById('pur-prod')?.value;
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return toast('Selecciona un producto válido', 'error');
+      const packs = Math.max(0.01, Number(document.getElementById('pur-packs').value || 1));
+      const unitsPerPack = Math.max(0.01, Number(document.getElementById('pur-upp').value || 1));
+      const packCost = Math.max(0, Number(document.getElementById('pur-cost').value || 0));
+      const totalUnits = round2(packs * unitsPerPack);
+      const subtotal = round2(packs * packCost);
+      purchaseCart.push({ productId: prod.id, name: prod.name, packs, unitsPerPack, totalUnits, packCost, subtotal });
+      renderApp();
+    };
+    window.purRemoveItem = (idx) => { purchaseCart.splice(idx, 1); renderApp(); };
+    window.purSave = () => {
+      try {
+        executePurchaseTransaction({
+          provider: document.getElementById('pur-provider').value.trim() || 'Proveedor General',
+          freight: Math.max(0, Number(document.getElementById('pur-freight').value || 0)),
+          status: document.getElementById('pur-pay-status').value,
+          accountId: document.getElementById('pur-account').value,
+          paidNowInput: document.getElementById('pur-paid-now')?.value,
+          items: purchaseCart
+        });
+        purchaseCart = [];
+        toast('Compra registrada y costos actualizados');
+        renderApp();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+
+    window.handlePurchasePhotoScan = async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      toast('Analizando nota de compra con Gemini Vision...', 'info');
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const base64Data = ev.target.result.split(',')[1];
+          const apiKey = getActiveApiKey();
+          const model = state.aiConfig?.model || 'gemini-3-flash-preview';
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+          const catalogRef = state.products.map(p => ({ id: p.id, name: p.name, aliases: p.aliases || '' }));
+
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                role: 'user',
+                parts: [
+                  { text: `Extrae los productos comprados de esta foto de recibo o nota de pedido y relaciónalos con este catálogo: ${JSON.stringify(catalogRef)}` },
+                  { inlineData: { mimeType: file.type || 'image/jpeg', data: base64Data } }
+                ]
+              }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: 'OBJECT',
+                  properties: {
+                    provider: { type: 'STRING' },
+                    items: {
+                      type: 'ARRAY',
+                      items: {
+                        type: 'OBJECT',
+                        properties: {
+                          productId: { type: 'STRING' },
+                          qty: { type: 'NUMBER' },
+                          totalCost: { type: 'NUMBER' }
+                        },
+                        required: ['productId', 'qty', 'totalCost']
+                      }
+                    }
+                  }
+                }
+              }
+            })
+          });
+          const data = await res.json();
+          const parsed = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+          if (parsed.provider && document.getElementById('pur-provider')) {
+            document.getElementById('pur-provider').value = parsed.provider;
+          }
+          let added = 0;
+          (parsed.items || []).forEach(it => {
+            const prod = state.products.find(p => p.id === it.productId);
+            if (prod && it.qty > 0) {
+              purchaseCart.push({
+                productId: prod.id,
+                name: prod.name,
+                packs: it.qty,
+                unitsPerPack: 1,
+                totalUnits: it.qty,
+                packCost: round2(it.totalCost / it.qty),
+                subtotal: round2(it.totalCost)
+              });
+              added++;
+            }
+          });
+          renderApp();
+          toast(added > 0 ? `${added} producto(s) detectados del recibo` : 'No se reconocieron productos del catálogo en la foto', added > 0 ? 'success' : 'warning');
+        } catch (err) {
+          toast('Error escaneando recibo. Verifica tu API Key en Configuración.', 'error');
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    // ==================== 5. CAJA Y CONTROL FINANCIERO ====================
+    function renderCaja(container) {
+      const m = calculateMetrics();
+      container.innerHTML = `
+        <div class="space-y-6">
+          <!-- SEPARACIÓN ESTRICTA DE LOS 7 INDICADORES -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            <div class="bg-slate-900 text-white rounded-2xl p-3.5">
+              <div class="text-[10px] text-slate-400">1. Dinero Disponible</div>
+              <div class="text-sm sm:text-base font-extrabold text-emerald-400 mt-1">${fmt(m.totalCash)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+              <div class="text-[10px] text-slate-500">2. Invertido Mercadería</div>
+              <div class="text-sm sm:text-base font-extrabold text-slate-800 mt-1">${fmt(m.invCostValue)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+              <div class="text-[10px] text-slate-500">3. Ganancias Netas</div>
+              <div class="text-sm sm:text-base font-extrabold text-emerald-600 mt-1">${fmt(m.netProfit)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+              <div class="text-[10px] text-slate-500">4. Retiros Propietario</div>
+              <div class="text-sm sm:text-base font-extrabold text-rose-600 mt-1">${fmt(m.ownerWithdrawals)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+              <div class="text-[10px] text-slate-500">5. Aportes Capital</div>
+              <div class="text-sm sm:text-base font-extrabold text-indigo-600 mt-1">${fmt(m.ownerCapital)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+              <div class="text-[10px] text-slate-500">6. Por Cobrar</div>
+              <div class="text-sm sm:text-base font-extrabold text-amber-600 mt-1">${fmt(m.receivables)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5">
+              <div class="text-[10px] text-slate-500">7. Por Pagar</div>
+              <div class="text-sm sm:text-base font-extrabold text-rose-600 mt-1">${fmt(m.payables)}</div>
+            </div>
+          </div>
+
+          <!-- CUENTAS INDEPENDIENTES -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            ${state.accounts.map(a => `
+              <div class="bg-white border border-slate-200/80 rounded-3xl p-5">
+                <div class="text-xs font-bold uppercase text-slate-400">${esc(a.type)}</div>
+                <div class="text-base font-extrabold text-slate-800 mt-0.5">${esc(a.name)}</div>
+                <div class="text-2xl font-extrabold text-indigo-600 mt-2">${fmt(a.balance)}</div>
+              </div>
+            `).join('')}
+            <button onclick="window.openAddAccountModal()" class="border-2 border-dashed border-slate-300 rounded-3xl p-5 flex flex-col items-center justify-center text-slate-500 hover:border-indigo-400 hover:text-indigo-600 transition">
+              <i data-lucide="plus-circle" class="w-6 h-6 mb-1"></i>
+              <span class="text-xs font-bold">Nueva Cuenta / Caja</span>
+            </button>
+          </div>
+
+          <!-- ACCIONES FINANCIERAS -->
+          <div class="flex flex-wrap gap-2.5">
+            <button onclick="window.openCashOpModal('TRANSFERENCIA')" class="px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-bold">Transferir entre Cuentas</button>
+            <button onclick="window.openCashOpModal('RETIRO_PERSONAL')" class="px-4 py-2.5 rounded-2xl bg-rose-600 text-white text-xs font-bold">Retiro Personal</button>
+            <button onclick="window.openCashOpModal('APORTE_CAPITAL')" class="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-bold">Aporte de Capital</button>
+            <button onclick="window.openCashOpModal('INGRESO_EXTRA')" class="px-4 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold">Ingreso Extraordinario</button>
+            <button onclick="window.openArqueoModal()" class="px-4 py-2.5 rounded-2xl bg-amber-500 text-slate-950 text-xs font-extrabold">Arqueo / Cierre Diario</button>
+          </div>
+
+          <!-- MOVIMIENTOS DE DINERO -->
+          <div class="bg-white border border-slate-200/80 rounded-3xl p-5 overflow-x-auto">
+            <h3 class="font-bold text-slate-800 mb-3">Movimientos de Dinero (${state.cashMovements.length})</h3>
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="text-xs uppercase text-slate-400 border-b border-slate-100">
+                <tr>
+                  <th class="py-2 px-3">Fecha</th>
+                  <th class="py-2 px-3">Tipo</th>
+                  <th class="py-2 px-3">Cuenta</th>
+                  <th class="py-2 px-3">Descripción</th>
+                  <th class="py-2 px-3 text-right">Importe</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${state.cashMovements.slice(0, 60).map(cm => `
+                  <tr>
+                    <td class="py-2.5 px-3 text-slate-500">${fmtDateTime(cm.timestamp)}</td>
+                    <td class="py-2.5 px-3 font-bold text-xs">${esc(cm.type)}</td>
+                    <td class="py-2.5 px-3">${esc(cm.accountName)}${cm.destAccountName ? ` → ${esc(cm.destAccountName)}` : ''}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${esc(cm.description)}</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold ${['VENTA', 'APORTE_CAPITAL', 'INGRESO_EXTRA', 'COBRO_DEUDA'].includes(cm.type) ? 'text-emerald-600' : cm.type === 'TRANSFERENCIA' ? 'text-indigo-600' : 'text-rose-600'}">${fmt(cm.amount)}</td>
+                  </tr>
+                `).join('') || `<tr><td colspan="5" class="py-8 text-center text-slate-400">Sin movimientos registrados</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    window.openAddAccountModal = () => {
+      openModal('Nueva Cuenta o Caja', `
+        <div class="space-y-3 text-sm">
+          <input id="acc-new-name" type="text" placeholder="Ej: BCP Soles, Caja Chica..." class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          <select id="acc-new-type" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+            <option value="BANCO">Cuenta Bancaria</option>
+            <option value="DIGITAL">Billetera Digital</option>
+            <option value="EFECTIVO">Caja de Efectivo</option>
+          </select>
+          <button onclick="window.createAccount()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold">Crear Cuenta</button>
+        </div>
+      `);
+    };
+    window.createAccount = () => {
+      const name = document.getElementById('acc-new-name').value.trim();
+      if (!name) return toast('Ingresa un nombre', 'error');
+      state.accounts.push({ id: uid('acc'), name, type: document.getElementById('acc-new-type').value, balance: 0 });
+      saveState(); window.closeModal(); toast('Cuenta creada'); renderApp();
+    };
+
+    window.openCashOpModal = (type) => {
+      const titles = { TRANSFERENCIA: 'Transferencia entre Cuentas Propias', RETIRO_PERSONAL: 'Retiro Personal del Propietario', APORTE_CAPITAL: 'Aporte de Capital al Negocio', INGRESO_EXTRA: 'Ingreso Extraordinario' };
+      openModal(titles[type], `
+        <div class="space-y-3 text-sm">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">${type === 'TRANSFERENCIA' ? 'Cuenta Origen' : 'Cuenta'}</label>
+            <select id="cop-acc" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+              ${state.accounts.map(a => `<option value="${a.id}">${esc(a.name)} (${fmt(a.balance)})</option>`).join('')}
+            </select>
+          </div>
+          ${type === 'TRANSFERENCIA' ? `
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Cuenta Destino</label>
+              <select id="cop-dest" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+                ${state.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}
+              </select>
+            </div>
+          ` : ''}
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Importe (S/)</label>
+            <input id="cop-amt" type="number" step="0.1" min="0.1" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-extrabold outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Descripción</label>
+            <input id="cop-desc" type="text" placeholder="Detalle del movimiento" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <button onclick="window.saveCashOp('${type}')" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold">Registrar</button>
+        </div>
+      `);
+    };
+    window.saveCashOp = (type) => {
+      try {
+        const accountId = document.getElementById('cop-acc').value;
+        const destAccountId = document.getElementById('cop-dest')?.value || null;
+        if (type === 'TRANSFERENCIA' && accountId === destAccountId) return toast('Elige cuentas distintas', 'error');
+        const amount = round2(Number(document.getElementById('cop-amt').value || 0));
+        if (amount <= 0) return toast('Monto inválido', 'error');
+        const description = document.getElementById('cop-desc').value.trim() || type;
+        addCashMovement({ type, amount, accountId, destAccountId, category: type, description });
+        addAudit(type, `${fmt(amount)} - ${description}`);
+        saveState(); window.closeModal(); toast('Movimiento registrado'); renderApp();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+
+    window.openArqueoModal = () => {
+      const m = calculateMetrics();
+      openModal('Arqueo y Cierre de Caja Diario', `
+        <div class="space-y-3 text-sm">
+          <div class="p-3.5 bg-slate-100 rounded-2xl flex justify-between font-bold">
+            <span>Saldo Esperado en Efectivo:</span>
+            <span class="text-indigo-600">${fmt(m.efectivo)}</span>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Dinero Físico Contado (S/)</label>
+            <input id="arq-counted" type="number" step="0.1" value="${m.efectivo}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-extrabold outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Observaciones</label>
+            <input id="arq-obs" type="text" placeholder="Ej: Todo conforme al cierre" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          </div>
+          <button onclick="window.saveArqueo(${m.efectivo})" class="w-full py-3 rounded-2xl bg-amber-500 text-slate-950 font-extrabold">Guardar Cierre Diario</button>
+        </div>
+      `);
+    };
+    window.saveArqueo = (expected) => {
+      const counted = round2(Number(document.getElementById('arq-counted').value || 0));
+      const diff = round2(counted - expected);
+      const obs = document.getElementById('arq-obs').value.trim();
+      state.cashClosures.unshift({ id: uid('arq'), timestamp: new Date().toISOString(), expected, counted, diff, obs });
+      addAudit('ARQUEO_CAJA', `Esperado: ${fmt(expected)}, Contado: ${fmt(counted)}, Dif: ${fmt(diff)}`);
+      saveState(); window.closeModal(); toast(`Cierre guardado (Diferencia: ${fmt(diff)})`); renderApp();
+    };
+
+    // ==================== 6. GASTOS OPERATIVOS ====================
+    function renderGastos(container) {
+      const today = todayStr();
+      const todayExp = round2(state.expenses.filter(e => e.timestamp.startsWith(today)).reduce((s, x) => s + x.amount, 0));
+      const monthExp = round2(state.expenses.filter(e => e.timestamp.startsWith(today.slice(0, 7))).reduce((s, x) => s + x.amount, 0));
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-4 bg-white border border-slate-200/80 rounded-3xl p-5 space-y-3 text-sm h-fit">
+            <h3 class="font-bold text-slate-800">Registrar Gasto Operativo</h3>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Categoría</label>
+              <select id="exp-cat" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+                ${state.expenseCategories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Cuenta de Pago</label>
+              <select id="exp-acc" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+                ${state.accounts.map(a => `<option value="${a.id}">${esc(a.name)} (${fmt(a.balance)})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Monto (S/)</label>
+              <input id="exp-amt" type="number" step="0.1" min="0.1" placeholder="0.00" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-extrabold outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Descripción</label>
+              <input id="exp-desc" type="text" placeholder="Ej: Movilidad entrega pedido" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+            </div>
+            <button onclick="window.saveExpenseForm()" class="w-full py-3 rounded-2xl bg-rose-600 text-white font-bold">Guardar Gasto</button>
+          </div>
+
+          <div class="lg:col-span-8 space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-white border border-slate-200 rounded-2xl p-4">
+                <div class="text-xs text-slate-500">Gastos de Hoy</div>
+                <div class="text-xl font-extrabold text-rose-600 mt-1">${fmt(todayExp)}</div>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-2xl p-4">
+                <div class="text-xs text-slate-500">Gastos del Mes</div>
+                <div class="text-xl font-extrabold text-slate-900 mt-1">${fmt(monthExp)}</div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 overflow-x-auto">
+              <h3 class="font-bold text-slate-800 mb-3">Historial de Gastos (${state.expenses.length})</h3>
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="text-xs uppercase text-slate-400 border-b border-slate-100">
+                  <tr>
+                    <th class="py-2 px-3">Fecha</th>
+                    <th class="py-2 px-3">Categoría</th>
+                    <th class="py-2 px-3">Descripción</th>
+                    <th class="py-2 px-3 text-right">Importe</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.expenses.slice(0, 50).map(e => `
+                    <tr>
+                      <td class="py-2.5 px-3 text-slate-500">${fmtDateTime(e.timestamp)}</td>
+                      <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 font-bold text-xs">${esc(e.category)}</span></td>
+                      <td class="py-2.5 px-3 text-slate-700">${esc(e.description)}</td>
+                      <td class="py-2.5 px-3 text-right font-extrabold text-rose-600">${fmt(e.amount)}</td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="4" class="py-8 text-center text-slate-400">Sin gastos registrados</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.saveExpenseForm = () => {
+      try {
+        executeExpense({
+          category: document.getElementById('exp-cat').value,
+          accountId: document.getElementById('exp-acc').value,
+          amount: Number(document.getElementById('exp-amt').value || 0),
+          description: document.getElementById('exp-desc').value.trim()
+        });
+        toast('Gasto operativo registrado');
+        renderApp();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+
+    // ==================== 7. CONTROL DE DEUDAS ====================
+    function renderDeudas(container) {
+      const list = state.debts.filter(d => d.type === debtTab);
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex bg-slate-200/70 p-1 rounded-2xl">
+              <button onclick="debtTab='COBRAR'; renderApp()" class="px-4 py-2 rounded-xl text-sm font-bold ${debtTab === 'COBRAR' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">Por Cobrar (Clientes)</button>
+              <button onclick="debtTab='PAGAR'; renderApp()" class="px-4 py-2 rounded-xl text-sm font-bold ${debtTab === 'PAGAR' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}">Por Pagar (Proveedores)</button>
+            </div>
+            <button onclick="window.openNewDebtModal()" class="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-bold">+ Registrar Deuda Manual</button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${list.map(d => `
+              <div class="bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-col justify-between space-y-3">
+                <div class="flex justify-between items-start">
+                  <div>
+                    <div class="font-extrabold text-slate-900 text-base">${esc(d.entityName)}</div>
+                    <div class="text-xs text-slate-400">Origen: ${fmtDateTime(d.originDate)} ${d.dueDate ? `· Vence: ${d.dueDate}` : ''}</div>
+                    <div class="text-xs text-slate-500 mt-1">${esc(d.notes)}</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${d.status === 'PAGADO' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${esc(d.status)}</span>
+                </div>
+                <div class="flex items-end justify-between pt-2 border-t border-slate-100">
+                  <div>
+                    <div class="text-[11px] text-slate-400">Saldo Pendiente</div>
+                    <div class="text-xl font-extrabold text-amber-600">${fmt(d.balance)} <span class="text-xs font-normal text-slate-400">/ ${fmt(d.originalAmount)}</span></div>
+                  </div>
+                  ${d.status !== 'PAGADO' ? `<button onclick="window.openDebtPayModal('${d.id}')" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Registrar Abono</button>` : ''}
+                </div>
+              </div>
+            `).join('') || `<div class="col-span-2 bg-white rounded-3xl p-10 text-center text-slate-400 text-sm">No hay registros en esta sección</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    window.openNewDebtModal = () => {
+      openModal(`Nueva Cuenta por ${debtTab === 'COBRAR' ? 'Cobrar' : 'Pagar'}`, `
+        <div class="space-y-3 text-sm">
+          <input id="nd-name" type="text" placeholder="Nombre del cliente o proveedor *" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          <input id="nd-amt" type="number" step="0.1" placeholder="Importe (S/) *" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-bold outline-none" />
+          <input id="nd-due" type="date" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          <input id="nd-notes" type="text" placeholder="Concepto o detalle" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+          <button onclick="window.saveNewDebt()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold">Guardar</button>
+        </div>
+      `);
+    };
+    window.saveNewDebt = () => {
+      const entityName = document.getElementById('nd-name').value.trim();
+      const amount = round2(Number(document.getElementById('nd-amt').value || 0));
+      if (!entityName || amount <= 0) return toast('Completa nombre y monto', 'error');
+      state.debts.unshift({
+        id: uid('deb'), type: debtTab, entityName, originDate: new Date().toISOString(),
+        dueDate: document.getElementById('nd-due').value, originalAmount: amount, paidAmount: 0, balance: amount,
+        status: 'PENDIENTE', notes: document.getElementById('nd-notes').value.trim(), payments: []
+      });
+      saveState(); window.closeModal(); toast('Registro guardado'); renderApp();
+    };
+
+    window.openDebtPayModal = (debtId) => {
+      const d = state.debts.find(x => x.id === debtId);
+      if (!d) return;
+      openModal(`Abono — ${d.entityName}`, `
+        <div class="space-y-3 text-sm">
+          <div class="p-3 bg-amber-50 rounded-xl text-amber-900 font-bold">Saldo pendiente: ${fmt(d.balance)}</div>
+          <input id="ab-amt" type="number" step="0.1" max="${d.balance}" value="${d.balance}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-extrabold outline-none" />
+          <select id="ab-acc" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none">
+            ${state.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}
+          </select>
+          <button onclick="window.saveDebtPay('${d.id}')" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold">Confirmar Abono</button>
+        </div>
+      `);
+    };
+    window.saveDebtPay = (debtId) => {
+      try {
+        executeDebtPayment({ debtId, amount: Number(document.getElementById('ab-amt').value || 0), accountId: document.getElementById('ab-acc').value });
+        window.closeModal(); toast('Abono registrado'); renderApp();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+
+    // ==================== 8. REPORTES Y EXPORTACIÓN ====================
+    function getReportRows() {
+      if (reportType === 'ventas') {
+        return state.sales.filter(s => s.timestamp.slice(0, 10) >= reportFrom && s.timestamp.slice(0, 10) <= reportTo)
+          .map(s => ({ Código: s.code, Fecha: fmtDateTime(s.timestamp), Total: s.total, Costo: s.totalCost, Ganancia: s.profit, Estado: s.status }));
+      }
+      if (reportType === 'inventario') {
+        return state.products.map(p => ({ SKU: p.sku, Producto: p.name, Categoría: p.category, Stock: p.stock, CostoProm: p.avgCost, PrecioVenta: p.salePrice, ValorCosto: round2(p.stock * p.avgCost) }));
+      }
+      if (reportType === 'gastos') {
+        return state.expenses.filter(e => e.timestamp.slice(0, 10) >= reportFrom && e.timestamp.slice(0, 10) <= reportTo)
+          .map(e => ({ Fecha: fmtDateTime(e.timestamp), Categoría: e.category, Descripción: e.description, Importe: e.amount }));
+      }
+      return state.cashMovements.filter(c => c.timestamp.slice(0, 10) >= reportFrom && c.timestamp.slice(0, 10) <= reportTo)
+        .map(c => ({ Fecha: fmtDateTime(c.timestamp), Tipo: c.type, Cuenta: c.accountName, Descripción: c.description, Importe: c.amount }));
+    }
+
+    function renderReportes(container) {
+      const rows = getReportRows();
+      const headers = rows.length ? Object.keys(rows[0]) : [];
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="bg-white border border-slate-200/80 rounded-3xl p-5 flex flex-wrap items-end justify-between gap-3">
+            <div class="flex flex-wrap gap-3 text-xs">
+              <div>
+                <label class="block font-bold text-slate-500 mb-1">Reporte</label>
+                <select onchange="reportType=this.value; renderApp()" class="px-3.5 py-2.5 bg-slate-100 rounded-xl font-bold outline-none">
+                  <option value="ventas" ${reportType === 'ventas' ? 'selected' : ''}>Ventas y Ganancias</option>
+                  <option value="inventario" ${reportType === 'inventario' ? 'selected' : ''}>Inventario Valorizado</option>
+                  <option value="gastos" ${reportType === 'gastos' ? 'selected' : ''}>Gastos Operativos</option>
+                  <option value="caja" ${reportType === 'caja' ? 'selected' : ''}>Flujo de Caja</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-500 mb-1">Desde</label>
+                <input type="date" value="${reportFrom}" onchange="reportFrom=this.value; renderApp()" class="px-3 py-2 bg-slate-100 rounded-xl outline-none" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-500 mb-1">Hasta</label>
+                <input type="date" value="${reportTo}" onchange="reportTo=this.value; renderApp()" class="px-3 py-2 bg-slate-100 rounded-xl outline-none" />
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="window.exportReportExcel()" class="px-4 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold">Excel (.xlsx)</button>
+              <button onclick="window.exportReportCsv()" class="px-4 py-2.5 rounded-2xl bg-slate-800 text-white text-xs font-bold">CSV</button>
+              <button onclick="window.exportReportPdf()" class="px-4 py-2.5 rounded-2xl bg-rose-600 text-white text-xs font-bold">PDF</button>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200/80 rounded-3xl p-5 overflow-x-auto">
+            ${rows.length === 0 ? `<div class="py-10 text-center text-slate-400 text-sm">No hay datos en este rango de fechas</div>` : `
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="text-xs uppercase text-slate-400 border-b border-slate-100">
+                  <tr>${headers.map(h => `<th class="py-2.5 px-3">${esc(h)}</th>`).join('')}</tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${rows.slice(0, 100).map(r => `<tr>${headers.map(h => `<td class="py-2.5 px-3">${esc(r[h])}</td>`).join('')}</tr>`).join('')}
+                </tbody>
+              </table>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    window.exportReportExcel = () => {
+      const rows = getReportRows();
+      if (!rows.length || !window.XLSX) return toast('No hay datos para exportar', 'warning');
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, reportType.toUpperCase());
+      XLSX.writeFile(wb, `Reporte_${reportType}_${todayStr()}.xlsx`);
+      toast('Excel descargado');
+    };
+    window.exportReportCsv = () => {
+      const rows = getReportRows();
+      if (!rows.length) return toast('No hay datos para exportar', 'warning');
+      const headers = Object.keys(rows[0]);
+      const csv = [headers.join(','), ...rows.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Reporte_${reportType}_${todayStr()}.csv`;
+      a.click();
+      toast('CSV descargado');
+    };
+    window.exportReportPdf = () => {
+      const rows = getReportRows();
+      if (!rows.length || !window.jspdf) return toast('No hay datos para exportar', 'warning');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const headers = Object.keys(rows[0]);
+      doc.text(`${state.businessName} — Reporte de ${reportType.toUpperCase()}`, 14, 15);
+      doc.autoTable({ head: [headers], body: rows.map(r => headers.map(h => r[h])), startY: 22, styles: { fontSize: 8 } });
+      doc.save(`Reporte_${reportType}_${todayStr()}.pdf`);
+      toast('PDF descargado');
+    };
+
+    // ==================== 9. ASISTENTE IA MULTIMODAL + WALKIE-TALKIE ====================
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let pendingAiActions = null;
+
+    function speakText(text) {
+      if (!state.aiConfig?.voiceOutput || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = 'es-PE';
+        utt.rate = 1.05;
+        window.speechSynthesis.speak(utt);
+      } catch (e) {}
+    }
+
+    window.openWalkieModal = () => {
+      const bd = document.getElementById('walkie-backdrop');
+      bd.classList.remove('hidden');
+      bd.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    };
+    window.closeWalkieModal = () => {
+      const bd = document.getElementById('walkie-backdrop');
+      bd.classList.add('hidden');
+      bd.classList.remove('flex');
+    };
+
+    window.toggleWalkieRecording = async () => {
+      const btn = document.getElementById('walkie-mic-btn');
+      const status = document.getElementById('walkie-status');
+
+      if (!isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+          mediaRecorder.onstop = () => {
+            stream.getTracks().forEach(t => t.stop());
+            const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const b64 = reader.result.split(',')[1];
+              processAiRequest({ audioBase64: b64, audioMimeType: blob.type || 'audio/webm', fromWalkie: true });
+            };
+            reader.readAsDataURL(blob);
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          btn.classList.add('mic-recording', 'from-rose-600', 'to-red-600');
+          status.textContent = 'Grabando... toca de nuevo para enviar';
+        } catch (err) {
+          toast('No se pudo acceder al micrófono. Usa el cuadro de texto o revisa permisos.', 'error');
+        }
+      } else {
+        isRecording = false;
+        btn.classList.remove('mic-recording', 'from-rose-600', 'to-red-600');
+        status.textContent = 'Toca el micrófono para hablar';
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      }
+    };
+
+    window.sendWalkieText = () => {
+      const inp = document.getElementById('walkie-text-inp');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      processAiRequest({ text: txt, fromWalkie: true });
+    };
+
+    window.sendChatPrompt = () => {
+      const inp = document.getElementById('chat-inp');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      processAiRequest({ text: txt, fromWalkie: false });
+    };
+
+    window.undoLastAiAction = () => {
+      if (!lastAiSnapshot) return;
+      state = JSON.parse(lastAiSnapshot);
+      lastAiSnapshot = null;
+      document.getElementById('undo-banner').classList.add('hidden');
+      saveState();
+      toast('Última acción de IA revertida');
+      renderApp();
+    };
+
+    function executeAiActionsList(actions) {
+      lastAiSnapshot = JSON.stringify(state);
+      const defaultAcc = state.accounts[0]?.id || 'acc_efectivo';
+
+      for (const a of actions) {
+        const accId = state.accounts.some(x => x.id === a.accountId) ? a.accountId : defaultAcc;
+        if (a.type === 'registrar_venta') {
+          const prod = state.products.find(p => p.id === a.productId);
+          if (!prod) throw new Error('Producto no encontrado');
+          const qty = Math.max(0.01, Number(a.qty || 1));
+          const price = a.unitPrice != null ? Number(a.unitPrice) : prod.salePrice;
+          const discount = Number(a.discount || 0);
+          const total = Math.max(0, round2(qty * price - discount));
+          const isCredit = !!a.customerName && !(a.payments?.length);
+          const resolvedPayments = a.payments?.length
+            ? a.payments.map(p => ({ accountId: state.accounts.some(x => x.id === p.accountId) ? p.accountId : defaultAcc, amount: Number(p.amount || 0) }))
+            : (isCredit ? [] : [{ accountId: accId, amount: total }]);
+          executeSaleTransaction({
+            items: [{ productId: prod.id, name: prod.name, sku: prod.sku, qty, unitPrice: price, avgCost: prod.avgCost }],
+            discount, payments: resolvedPayments, customerName: a.customerName || ''
+          });
+        } else if (a.type === 'registrar_compra') {
+          const prod = state.products.find(p => p.id === a.productId);
+          if (!prod) throw new Error('Producto no encontrado');
+          const qty = Math.max(0.01, Number(a.qty || 1));
+          const unitCost = a.unitCost != null ? Number(a.unitCost) : prod.avgCost;
+          executePurchaseTransaction({
+            provider: a.provider || prod.provider || 'Proveedor General',
+            freight: 0, status: a.isCredit ? 'CREDITO' : 'PAGADO', accountId: accId,
+            items: [{ productId: prod.id, name: prod.name, packs: qty, unitsPerPack: 1, totalUnits: qty, packCost: unitCost, subtotal: round2(qty * unitCost) }]
+          });
+        } else if (a.type === 'registrar_gasto') {
+          executeExpense({ category: a.category || 'Otros', accountId: accId, amount: Number(a.amount || 0), description: a.description || a.category || 'Gasto por voz' });
+        } else if (a.type === 'retiro_personal' || a.type === 'aporte_capital') {
+          const type = a.type === 'retiro_personal' ? 'RETIRO_PERSONAL' : 'APORTE_CAPITAL';
+          addCashMovement({ type, amount: Number(a.amount || 0), accountId: accId, category: type, description: a.description || type });
+          saveState();
+        } else if (a.type === 'transferencia_cuentas') {
+          addCashMovement({ type: 'TRANSFERENCIA', amount: Number(a.amount || 0), accountId: accId, destAccountId: a.destAccountId || defaultAcc, category: 'TRANSFERENCIA', description: a.description || 'Transferencia por IA' });
+          saveState();
+        } else if (a.type === 'pago_deuda') {
+          executeDebtPayment({ debtId: a.debtId, amount: Number(a.amount || 0), accountId: accId });
+        } else if (a.type === 'cambiar_precio') {
+          const prod = state.products.find(p => p.id === a.productId);
+          if (prod && a.newPrice >= 0) {
+            prod.salePrice = round2(a.newPrice);
+            addAudit('PRECIO_IA', `${prod.name} -> ${fmt(prod.salePrice)}`);
+            saveState();
+          }
+        } else if (a.type === 'crear_producto') {
+          const name = (a.name || '').trim();
+          if (!name) throw new Error('Falta el nombre del producto nuevo');
+          const newId = uid('prod');
+          const initialStock = Math.max(0, round2(Number(a.qty || 0)));
+          const avgCost = Math.max(0, round2(Number(a.unitCost || 0)));
+          const salePrice = Math.max(0, round2(Number(a.unitPrice || 0)));
+          const minStock = Math.max(0, round2(Number(a.minStock ?? 5)));
+          state.products.unshift({
+            id: newId,
+            name,
+            sku: `SKU-${String(state.products.length + 1).padStart(4, '0')}`,
+            category: a.category || 'General',
+            aliases: a.aliases || '',
+            avgCost,
+            salePrice,
+            unit: a.unit || 'Unidades',
+            minStock,
+            stock: initialStock,
+            provider: a.provider || '',
+            firstPurchaseDate: initialStock > 0 ? new Date().toISOString() : null,
+            lastPurchaseDate: initialStock > 0 ? new Date().toISOString() : null,
+            priceHistory: [{ date: new Date().toISOString(), avgCost, salePrice, note: 'Creado por IA' }]
+          });
+          if (initialStock > 0) {
+            addKardexEntry({ productId: newId, type: 'AJUSTE', qtyChange: initialStock, stockBefore: 0, stockAfter: initialStock, unitCost: avgCost, reason: 'Stock inicial creado por IA' });
+          }
+          addAudit('PRODUCTO_CREADO_IA', `${name} (Stock: ${initialStock}, Venta: ${fmt(salePrice)})`);
+          saveState();
+        } else if (a.type === 'ajustar_stock') {
+          const prod = state.products.find(p => p.id === a.productId);
+          if (!prod) throw new Error('Producto no encontrado');
+          const before = prod.stock;
+          const delta = round2(Number(a.qty || 0));
+          const after = Math.max(0, round2(before + delta));
+          prod.stock = after;
+          addKardexEntry({ productId: prod.id, type: delta >= 0 ? 'ENTRADA_AJUSTE' : 'SALIDA_AJUSTE', qtyChange: delta, stockBefore: before, stockAfter: after, unitCost: prod.avgCost, reason: a.description || 'Ajuste por IA' });
+          addAudit('AJUSTE_STOCK_IA', `${prod.name}: ${before} -> ${after}`);
+          saveState();
+        }
+      }
+
+      const banner = document.getElementById('undo-banner');
+      document.getElementById('undo-banner-text').textContent = actions.map(x => x.summary).join(' · ');
+      banner.classList.remove('hidden');
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => banner.classList.add('hidden'), 10000);
+    }
+
+    window.confirmPendingAiActions = () => {
+      if (!pendingAiActions) return;
+      try {
+        executeAiActionsList(pendingAiActions);
+        pendingAiActions = null;
+        toast('Operaciones confirmadas y guardadas');
+        renderApp();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+
+    async function processAiRequest({ text = '', audioBase64 = null, audioMimeType = 'audio/webm', fromWalkie = false }) {
+      const apiKey = getActiveApiKey();
+      if (!apiKey) {
+        const msg = 'Para usar el asistente IA en este navegador, primero pega tu API Key gratuita de Google AI Studio en Configuración.';
+        toast(msg, 'warning');
+        if (fromWalkie) {
+          const box = document.getElementById('walkie-result-box');
+          box.classList.remove('hidden');
+          box.innerHTML = `<div class="text-xs text-amber-800 font-semibold">${msg} <button onclick="window.closeWalkieModal(); window.navigate('configuracion')" class="underline font-bold">Ir a Configuración</button></div>`;
+        }
+        return;
+      }
+
+      const recentHistory = state.chatHistory.filter(m => m.id !== 'welcome').slice(-6)
+        .map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
+
+      const userLabel = audioBase64 ? '🎤 [Nota de voz enviada a Gemini]' : text;
+      state.chatHistory.push({ id: uid('msg'), role: 'user', text: userLabel, timestamp: new Date().toISOString() });
+      const loadingId = uid('load');
+      state.chatHistory.push({ id: loadingId, role: 'assistant', text: 'Procesando con Gemini IA...', timestamp: new Date().toISOString() });
+
+      const walkieBox = document.getElementById('walkie-result-box');
+      if (fromWalkie && walkieBox) {
+        walkieBox.classList.remove('hidden');
+        walkieBox.innerHTML = `<div class="text-xs text-indigo-600 font-semibold animate-pulse">Analizando tu orden con tu inventario real...</div>`;
+      } else {
+        renderApp();
+      }
+
+      const m = calculateMetrics();
+      const prodProfitMap = {};
+      state.sales.filter(s => s.status === 'ACTIVA').forEach(s => {
+        s.items.forEach(i => {
+          if (!prodProfitMap[i.productId]) prodProfitMap[i.productId] = { name: i.name, unidadesVendidas: 0, gananciaTotal: 0 };
+          prodProfitMap[i.productId].unidadesVendidas += i.qty;
+          prodProfitMap[i.productId].gananciaTotal += round2((i.unitPrice - i.avgCost) * i.qty);
+        });
+      });
+      const topRentables = Object.values(prodProfitMap).sort((a, b) => b.gananciaTotal - a.gananciaTotal).slice(0, 5);
+      const contextData = {
+        fechaHoy: todayStr(),
+        cuentas: state.accounts.map(a => ({ id: a.id, nombre: a.name, tipo: a.type, saldo: a.balance })),
+        resumen: {
+          dineroDisponible: m.totalCash, ventasHoy: m.salesToday, ventasMes: m.salesMonth,
+          gananciaBruta: m.grossProfit, gananciaNeta: m.netProfit, gastos: m.totalExpenses,
+          valorInventarioCosto: m.invCostValue, porCobrar: m.receivables, porPagar: m.payables
+        },
+        productos: state.products.map(p => ({ id: p.id, nombre: p.name, apodos: p.aliases || '', sku: p.sku, stock: p.stock, stockMinimo: p.minStock, precioVenta: p.salePrice, costoProm: p.avgCost, margenPorc: p.salePrice > 0 ? round2(((p.salePrice - p.avgCost) / p.salePrice) * 100) : 0 })),
+        topRentables,
+        sugerenciasReposicion: m.restockSuggestions.slice(0, 8).map(r => ({ nombre: r.product.name, stock: r.product.stock, sugeridoComprar: r.suggestedQty, diasRestantes: r.daysLeft })),
+        deudasActivas: state.debts.filter(d => d.status !== 'PAGADO').map(d => ({ id: d.id, tipo: d.type, nombre: d.entityName, saldo: d.balance }))
+      };
+
+      const systemPrompt = `Eres el cerebro administrativo IA de un negocio en Perú (moneda S/ soles).
+Recibirás texto o AUDIO DIRECTO del dueño. Entiendes jerga peruana ("lucas"=soles, "yapeó"=Cuenta Yape, "plineó"=Cuenta Plin, "fiado"=crédito, "pasaje"=Movilidad).
+Usa EXCLUSIVAMENTE datos reales de CONTEXTO_NEGOCIO. Nunca inventes stock ni saldos.
+Conversa de forma fluida, clara y práctica como un verdadero administrador de negocio: si te preguntan qué comprar o qué rinde más, analiza "topRentables", "sugerenciasReposicion" y el margen de "productos".
+Reglas:
+1. Consulta de datos o asesoría -> intent: "query", confidence: "high", actions: [].
+2. Ambigüedad (ej: "vendí 3 lijas" y existen Lija 100 y Lija 180) -> intent: "clarification", confidence: "low", clarification_question y clarification_options, actions: [].
+3. Orden clara -> intent: "actions", confidence: "high" o "medium", y llena "actions" con:
+- "registrar_venta": { productId, qty, unitPrice, accountId, payments, discount, customerName }
+- "registrar_compra": { productId, qty, unitCost, provider, accountId, isCredit }
+- "crear_producto": { name, unitCost, unitPrice, qty, unit, category, minStock, aliases, provider } (para agregar productos NUEVOS que no existen aún en el catálogo)
+- "ajustar_stock": { productId, qty (positivo suma, negativo resta), description }
+- "registrar_gasto": { category, amount, accountId, description }
+- "retiro_personal": { amount, accountId, description }
+- "aporte_capital": { amount, accountId, description }
+- "transferencia_cuentas": { amount, accountId, destAccountId, description }
+- "pago_deuda": { debtId, amount, accountId }
+- "cambiar_precio": { productId, newPrice }
+CONTEXTO_NEGOCIO: ${JSON.stringify(contextData)}`;
+
+      const userParts = [];
+      if (text) userParts.push({ text });
+      if (audioBase64) {
+        userParts.push({ text: 'Escucha esta nota de voz del dueño del negocio y devuelve la respuesta JSON.' });
+        userParts.push({ inlineData: { mimeType: audioMimeType, data: audioBase64 } });
+      }
+
+      try {
+        const model = state.aiConfig?.model || 'gemini-3-flash-preview';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [...recentHistory, { role: 'user', parts: userParts }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  intent: { type: 'STRING' },
+                  confidence: { type: 'STRING' },
+                  spoken_reply: { type: 'STRING' },
+                  detailed_reply: { type: 'STRING' },
+                  clarification_question: { type: 'STRING', nullable: true },
+                  clarification_options: { type: 'ARRAY', items: { type: 'STRING' }, nullable: true },
+                  actions: {
+                    type: 'ARRAY',
+                    nullable: true,
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        type: { type: 'STRING' },
+                        summary: { type: 'STRING' },
+                        productId: { type: 'STRING', nullable: true },
+                        name: { type: 'STRING', nullable: true },
+                        unit: { type: 'STRING', nullable: true },
+                        aliases: { type: 'STRING', nullable: true },
+                        minStock: { type: 'NUMBER', nullable: true },
+                        qty: { type: 'NUMBER', nullable: true },
+                        unitPrice: { type: 'NUMBER', nullable: true },
+                        unitCost: { type: 'NUMBER', nullable: true },
+                        provider: { type: 'STRING', nullable: true },
+                        isCredit: { type: 'BOOLEAN', nullable: true },
+                        discount: { type: 'NUMBER', nullable: true },
+                        accountId: { type: 'STRING', nullable: true },
+                        destAccountId: { type: 'STRING', nullable: true },
+                        payments: {
+                          type: 'ARRAY', nullable: true,
+                          items: { type: 'OBJECT', properties: { accountId: { type: 'STRING' }, amount: { type: 'NUMBER' } }, required: ['accountId', 'amount'] }
+                        },
+                        category: { type: 'STRING', nullable: true },
+                        amount: { type: 'NUMBER', nullable: true },
+                        description: { type: 'STRING', nullable: true },
+                        customerName: { type: 'STRING', nullable: true },
+                        debtId: { type: 'STRING', nullable: true },
+                        newPrice: { type: 'NUMBER', nullable: true }
+                      },
+                      required: ['type', 'summary']
+                    }
+                  }
+                },
+                required: ['intent', 'confidence', 'spoken_reply', 'detailed_reply']
+              }
+            }
+          })
+        });
+
+        const rawData = await res.json();
+        if (rawData.error) throw new Error(rawData.error.message || 'Error en API Gemini');
+        const reply = JSON.parse(rawData.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+
+        state.chatHistory = state.chatHistory.filter(m => m.id !== loadingId);
+        let finalReplyText = reply.detailed_reply || reply.spoken_reply || 'Listo.';
+
+        if (reply.intent === 'clarification' && reply.clarification_options?.length) {
+          finalReplyText = `${reply.clarification_question}\nOpciones: ${reply.clarification_options.join(' | ')}`;
+          if (fromWalkie && walkieBox) {
+            walkieBox.innerHTML = `
+              <div class="text-xs font-bold text-amber-800">${esc(reply.clarification_question)}</div>
+              <div class="flex flex-wrap gap-2 mt-2">
+                ${reply.clarification_options.map(opt => `<button onclick="processAiRequest({ text: '${esc(opt)}', fromWalkie: true })" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">${esc(opt)}</button>`).join('')}
+              </div>
+            `;
+          }
+        } else if (reply.intent === 'actions' && reply.actions?.length) {
+          if (reply.confidence === 'high' && state.aiConfig?.autoSaveHighConfidence) {
+            executeAiActionsList(reply.actions);
+            finalReplyText = `✅ Guardado automático:\n${reply.actions.map(a => `• ${a.summary}`).join('\n')}\n\n${reply.detailed_reply}`;
+            if (fromWalkie && walkieBox) {
+              walkieBox.innerHTML = `<div class="text-xs font-bold text-emerald-700">✅ Operación guardada</div><div class="text-xs text-slate-700 mt-1">${esc(reply.spoken_reply)}</div>`;
+            }
+          } else {
+            pendingAiActions = reply.actions;
+            finalReplyText = `⚠️ Confirma esta operación:\n${reply.actions.map(a => `• ${a.summary}`).join('\n')}`;
+            if (fromWalkie && walkieBox) {
+              walkieBox.innerHTML = `
+                <div class="text-xs font-bold text-slate-800">Confirma antes de guardar:</div>
+                <ul class="text-xs text-slate-600 list-disc pl-4 my-1">${reply.actions.map(a => `<li>${esc(a.summary)}</li>`).join('')}</ul>
+                <button onclick="window.confirmPendingAiActions(); window.closeWalkieModal();" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold mt-2">Confirmar y Guardar</button>
+              `;
+            }
+          }
+        } else if (fromWalkie && walkieBox) {
+          walkieBox.innerHTML = `<div class="text-xs text-slate-800 leading-relaxed">${esc(finalReplyText)}</div>`;
+        }
+
+        state.chatHistory.push({ id: uid('msg'), role: 'assistant', text: finalReplyText, timestamp: new Date().toISOString() });
+        saveState();
+        speakText(reply.spoken_reply || finalReplyText);
+        renderApp();
+      } catch (err) {
+        state.chatHistory = state.chatHistory.filter(m => m.id !== loadingId);
+        state.chatHistory.push({ id: uid('msg'), role: 'assistant', text: `Error: ${err.message}`, timestamp: new Date().toISOString() });
+        if (fromWalkie && walkieBox) walkieBox.innerHTML = `<div class="text-xs text-rose-600 font-bold">${esc(err.message)}</div>`;
+        renderApp();
+      }
+    }
+
+    function renderAsistente(container) {
+      const quickQueries = [
+        '¿Qué productos me rinden más?',
+        '¿Qué debo comprar hoy?',
+        '¿Cuánto dinero tengo disponible?',
+        '¿Cuánto gané neto este mes?',
+        '¿Quién me debe y cuánto?'
+      ];
+      container.innerHTML = `
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-6 flex flex-col h-[75vh]">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center"><i data-lucide="bot" class="w-5 h-5"></i></div>
+              <div>
+                <h3 class="font-extrabold text-slate-900 text-sm">Administrador IA en Vivo</h3>
+                <p class="text-[11px] text-slate-400">Conectado a tu inventario, caja y deudas reales</p>
+              </div>
+            </div>
+            <button onclick="window.openWalkieModal()" class="px-3.5 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="mic" class="w-3.5 h-3.5"></i> Hablar</button>
+          </div>
+
+          <div class="flex gap-1.5 overflow-x-auto py-2.5 no-scrollbar shrink-0">
+            ${quickQueries.map(q => `<button onclick="processAiRequest({ text: '${esc(q)}' })" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-semibold whitespace-nowrap">${esc(q)}</button>`).join('')}
+          </div>
+
+          <div id="chat-messages" class="flex-1 overflow-y-auto space-y-3 py-3 pr-1">
+            ${state.chatHistory.map(m => `
+              <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[85%] rounded-2xl px-4 py-3 text-xs sm:text-sm whitespace-pre-line ${m.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800'}">
+                  ${esc(m.text)}
+                </div>
+              </div>
+            `).join('')}
+            ${pendingAiActions ? `
+              <div class="p-3 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-amber-900">Acción pendiente de confirmar</span>
+                <button onclick="window.confirmPendingAiActions()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Confirmar</button>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex gap-2">
+            <input id="chat-inp" type="text" onkeydown="if(event.key==='Enter') window.sendChatPrompt()" placeholder="Ej: Vendí 2 thinners a 18 por Yape..." class="flex-1 px-4 py-3 bg-slate-100 rounded-2xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500" />
+            <button onclick="window.sendChatPrompt()" class="px-5 py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm">Enviar</button>
+          </div>
+        </div>
+      `;
+      const box = document.getElementById('chat-messages');
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+
+    // ==================== 10. CONFIGURACIÓN, RESPALDOS Y AUDITORÍA ====================
+    function renderConfiguracion(container) {
+      const currentKey = getActiveApiKey();
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- CONEXIÓN GEMINI IA -->
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 space-y-3.5 text-sm">
+              <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-violet-600"></i> Conexión Gemini IA (Tu API Key)</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${currentKey ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${currentKey ? 'Configurada' : 'Pendiente'}</span>
+              </div>
+              <p class="text-xs text-slate-500">Pega aquí tu clave gratuita de <b>aistudio.google.com</b>. Se guarda solo en este dispositivo.</p>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">API Key de Google AI Studio</label>
+                <input id="cfg-ai-key" type="password" value="${esc(currentKey)}" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl font-mono text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Modelo Gemini</label>
+                <select id="cfg-ai-model" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl text-xs font-semibold outline-none">
+                  <option value="gemini-3-flash-preview" ${state.aiConfig?.model === 'gemini-3-flash-preview' ? 'selected' : ''}>Gemini 3 Flash (Rápido y Multimodal)</option>
+                  <option value="gemini-2.5-flash" ${state.aiConfig?.model === 'gemini-2.5-flash' ? 'selected' : ''}>Gemini 2.5 Flash</option>
+                </select>
+              </div>
+              <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input id="cfg-ai-autosave" type="checkbox" ${state.aiConfig?.autoSaveHighConfidence ? 'checked' : ''} class="rounded" />
+                Guardar directo cuando la IA tenga alta confianza (con botón Deshacer)
+              </label>
+              <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input id="cfg-ai-voice" type="checkbox" ${state.aiConfig?.voiceOutput ? 'checked' : ''} class="rounded" />
+                Responder también por voz hablada
+              </label>
+              <div class="flex gap-2 pt-1">
+                <button onclick="window.saveConfig()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Guardar Todo</button>
+                <button onclick="window.testAiConnection()" class="px-4 py-2.5 rounded-xl bg-violet-100 text-violet-800 text-xs font-bold">Probar IA</button>
+              </div>
+            </div>
+
+            <!-- NEGOCIO, PIN Y RESPALDOS -->
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 space-y-3.5 text-sm">
+              <h3 class="font-extrabold text-slate-900">Negocio, Seguridad y Copias</h3>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">Nombre del Negocio</label>
+                <input id="cfg-name" type="text" value="${esc(state.businessName)}" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1">PIN de Seguridad (4 dígitos, opcional)</label>
+                <input id="cfg-pin" type="password" inputmode="numeric" maxlength="4" value="${esc(state.pin)}" placeholder="Ej: 1234" class="w-full px-3.5 py-2.5 bg-slate-100 rounded-xl outline-none" />
+              </div>
+              <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input id="cfg-req-pin" type="checkbox" ${state.requirePinForSensitive ? 'checked' : ''} class="rounded" />
+                Pedir PIN al anular ventas o cambiar precios en caja
+              </label>
+              <button onclick="window.saveConfig()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Actualizar Datos y PIN</button>
+
+              <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                <button onclick="window.downloadBackupJson()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Descargar Copia JSON</button>
+                <label class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold text-center cursor-pointer">
+                  Restaurar Copia
+                  <input type="file" accept=".json" onchange="window.restoreBackupJson(event)" class="hidden" />
+                </label>
+                <button onclick="window.loadDemoScenario()" class="w-full py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold">Cargar Datos de Prueba</button>
+              </div>
+              <div class="pt-3 border-t border-slate-100 space-y-2">
+                <div class="text-xs font-bold text-slate-700">Publicar en Netlify / Descargar App</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button onclick="window.downloadAppHtml()" class="py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold">1. Descargar index.html</button>
+                  <button onclick="window.copyAppHtmlSource()" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">2. Copiar Código Completo</button>
+                </div>
+                <p class="text-[11px] text-slate-500 leading-relaxed">Si Chrome bloquea la descarga directa desde esta vista previa, pulsa <b>"Copiar Código Completo"</b>, pégalo en un archivo nuevo llamado <b>index.html</b> (en Notas/Editor) y súbelo a <b>app.netlify.com/drop</b>.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- AUDITORÍA INMUTABLE -->
+          <div class="bg-white border border-slate-200/80 rounded-3xl p-5 overflow-x-auto">
+            <h3 class="font-bold text-slate-800 mb-3">Historial de Auditoría (${state.auditLog.length})</h3>
+            <table class="w-full text-left text-xs">
+              <thead class="uppercase text-slate-400 border-b border-slate-100">
+                <tr><th class="py-2 px-3">Fecha</th><th class="py-2 px-3">Acción</th><th class="py-2 px-3">Detalle</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${state.auditLog.slice(0, 50).map(a => `<tr><td class="py-2 px-3 text-slate-400">${fmtDateTime(a.timestamp)}</td><td class="py-2 px-3 font-bold">${esc(a.action)}</td><td class="py-2 px-3 text-slate-600">${esc(a.detail)}</td></tr>`).join('') || `<tr><td colspan="3" class="py-6 text-center text-slate-400">Sin registros aún</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    window.saveConfig = () => {
+      const name = document.getElementById('cfg-name')?.value.trim();
+      const pin = document.getElementById('cfg-pin')?.value.trim() || '';
+      if (pin && !/^\d{4}$/.test(pin)) return toast('El PIN debe tener exactamente 4 números', 'error');
+      const customKey = document.getElementById('cfg-ai-key')?.value.trim() || '';
+      state.businessName = name || 'Mi Negocio S/';
+      state.pin = pin;
+      state.requirePinForSensitive = !!document.getElementById('cfg-req-pin')?.checked;
+      state.aiConfig = {
+        customApiKey: customKey,
+        model: document.getElementById('cfg-ai-model')?.value || 'gemini-3-flash-preview',
+        autoSaveHighConfidence: !!document.getElementById('cfg-ai-autosave')?.checked,
+        voiceOutput: !!document.getElementById('cfg-ai-voice')?.checked
+      };
+      if (customKey) localStorage.setItem(LOCAL_APIKEY_KEY, customKey);
+      else localStorage.removeItem(LOCAL_APIKEY_KEY);
+      appUnlocked = true;
+      addAudit('CONFIG_ACTUALIZADA', 'Configuración general e IA actualizada');
+      saveState();
+      toast('Configuración guardada');
+      renderApp();
+    };
+
+    window.addCustomUnit = () => {
+      const val = document.getElementById('cfg-new-unit')?.value.trim();
+      if (val && !state.units.includes(val)) { state.units.push(val); saveState(); toast(`Unidad "${val}" agregada`); renderApp(); }
+    };
+    window.addCustomExpCat = () => {
+      const val = document.getElementById('cfg-new-cat')?.value.trim();
+      if (val && !state.expenseCategories.includes(val)) { state.expenseCategories.push(val); saveState(); toast(`Categoría "${val}" agregada`); renderApp(); }
+    };
+
+    window.testAiConnection = async () => {
+      const apiKey = document.getElementById('cfg-ai-key')?.value.trim() || getActiveApiKey();
+      if (!apiKey) return toast('Pega primero tu API Key', 'warning');
+      toast('Probando conexión con Gemini...', 'info');
+      try {
+        const model = document.getElementById('cfg-ai-model')?.value || 'gemini-3-flash-preview';
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Responde solo: OK' }] }] })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message);
+        toast('¡Conexión exitosa con Gemini IA!');
+      } catch (e) { toast(`Error de conexión: ${e.message}`, 'error'); }
+    };
+
+    window.downloadBackupJson = () => {
+      const safeData = { ...state, aiConfig: { ...state.aiConfig, customApiKey: '' } };
+      const blob = new Blob([JSON.stringify(safeData, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Respaldo_${state.businessName.replace(/\s+/g, '_')}_${todayStr()}.json`;
+      a.click();
+      toast('Copia de seguridad descargada');
+    };
+
+    window.downloadAppHtml = () => {
+      try {
+        // Clona el DOM limpio antes de renderizar tablas dinámicas para evitar duplicados
+        const clone = document.documentElement.cloneNode(true);
+        const appContent = clone.querySelector('#app-content');
+        const sidebarNav = clone.querySelector('#sidebar-nav');
+        if (appContent) appContent.innerHTML = '';
+        if (sidebarNav) sidebarNav.innerHTML = '';
+        const htmlContent = '<!DOCTYPE html>\n' + clone.outerHTML;
+
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'index.html';
+        a.target = '_blank';
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast('Descarga iniciada. Si Chrome la bloquea por estar en vista previa, usa "Copiar Código Completo".', 'info');
+      } catch (e) {
+        toast('Usa el botón "Copiar Código Completo"', 'warning');
+      }
+    };
+
+    window.copyAppHtmlSource = () => {
+      try {
+        const clone = document.documentElement.cloneNode(true);
+        const appContent = clone.querySelector('#app-content');
+        const sidebarNav = clone.querySelector('#sidebar-nav');
+        if (appContent) appContent.innerHTML = '';
+        if (sidebarNav) sidebarNav.innerHTML = '';
+        const htmlContent = '<!DOCTYPE html>\n' + clone.outerHTML;
+
+        const ta = document.createElement('textarea');
+        ta.value = htmlContent;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, htmlContent.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (ok) {
+          toast('¡Código completo copiado! Pégalo en un archivo index.html y súbelo a Netlify.');
+        } else {
+          toast('No se pudo copiar automáticamente; abre el editor de código a la derecha y copia desde allí.', 'warning');
+        }
+      } catch (e) {
+        toast('Abre el editor de código a la derecha para copiar el archivo.', 'warning');
+      }
+    };
+
+    window.restoreBackupJson = (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const localKey = getActiveApiKey();
+          state = { ...DEFAULT_STATE(), ...parsed };
+          state.aiConfig = { ...DEFAULT_STATE().aiConfig, ...(parsed.aiConfig || {}), customApiKey: localKey };
+          addAudit('RESPALDO_RESTAURADO', `Copia restaurada desde ${file.name}`);
+          saveState();
+          toast('Copia de seguridad restaurada');
+          renderApp();
+        } catch (e) { toast('Archivo de respaldo inválido', 'error'); }
+      };
+      reader.readAsText(file);
+    };
+
+    window.loadDemoScenario = () => {
+      const localKey = getActiveApiKey();
+      const savedAi = { ...state.aiConfig, customApiKey: localKey };
+      state = DEFAULT_STATE();
+      state.aiConfig = savedAi;
+
+      addCashMovement({ type: 'APORTE_CAPITAL', amount: 1500, accountId: 'acc_efectivo', category: 'Capital Inicial', description: 'Capital inicial en efectivo' });
+      addCashMovement({ type: 'APORTE_CAPITAL', amount: 800, accountId: 'acc_yape', category: 'Capital Inicial', description: 'Saldo inicial Yape' });
+
+      const p1 = { id: 'prod_1', name: 'Thinner Acrílico 1L', aliases: 'thinner, tiner, disolvente', sku: 'FER-001', category: 'Pinturas', avgCost: 11.5, salePrice: 18, unit: 'Litros', minStock: 10, stock: 25, provider: 'Química Perú', priceHistory: [] };
+      const p2 = { id: 'prod_2', name: 'Lija al Agua N° 180', aliases: 'lija 180, lija fina', sku: 'FER-002', category: 'Abrasivos', avgCost: 1.2, salePrice: 2.5, unit: 'Unidades', minStock: 20, stock: 60, provider: 'Abrasivos SAC', priceHistory: [] };
+      const p3 = { id: 'prod_3', name: 'Lija al Agua N° 100', aliases: 'lija 100, lija gruesa', sku: 'FER-003', category: 'Abrasivos', avgCost: 1.2, salePrice: 2.5, unit: 'Unidades', minStock: 20, stock: 8, provider: 'Abrasivos SAC', priceHistory: [] };
+      const p4 = { id: 'prod_4', name: 'Brocha 2 Pulgadas', aliases: 'brocha 2, brocha mediana', sku: 'FER-004', category: 'Herramientas', avgCost: 4.5, salePrice: 8, unit: 'Unidades', minStock: 6, stock: 14, provider: 'Distribuidora Sur', priceHistory: [] };
+      const p5 = { id: 'prod_5', name: 'Cinta Masking 1"', aliases: 'masking, cinta papel', sku: 'FER-005', category: 'Pinturas', avgCost: 3.5, salePrice: 6.5, unit: 'Unidades', minStock: 10, stock: 0, provider: 'ElectroLima', priceHistory: [] };
+      state.products = [p1, p2, p3, p4, p5];
+      state.products.forEach(p => {
+        if (p.stock > 0) addKardexEntry({ productId: p.id, type: 'AJUSTE', qtyChange: p.stock, stockBefore: 0, stockAfter: p.stock, unitCost: p.avgCost, reason: 'Inventario inicial de prueba' });
+      });
+
+      executeSaleTransaction({
+        items: [
+          { productId: 'prod_1', name: p1.name, sku: p1.sku, qty: 2, unitPrice: 18, avgCost: 11.5 },
+          { productId: 'prod_2', name: p2.name, sku: p2.sku, qty: 10, unitPrice: 2.5, avgCost: 1.2 }
+        ],
+        payments: [{ accountId: 'acc_efectivo', amount: 40 }, { accountId: 'acc_yape', amount: 21 }]
+      });
+
+      executeSaleTransaction({
+        items: [{ productId: 'prod_1', name: p1.name, sku: p1.sku, qty: 3, unitPrice: 18, avgCost: 11.5 }],
+        payments: [{ accountId: 'acc_yape', amount: 24 }],
+        customerName: 'Maestro Carlos',
+        dueDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
+      });
+
+      executeExpense({ category: 'Movilidad', accountId: 'acc_efectivo', amount: 12, description: 'Pasajes para recojo de mercadería' });
+      saveState();
+      toast('Escenario de prueba cargado');
+      renderApp();
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { window.closeModal(); window.closeWalkieModal(); }
+    });
+
+    // ARRANQUE INMEDIATO Y GARANTIZADO
+    function setupPwaManifest() {
+      try {
+        const link = document.getElementById('pwa-manifest-link');
+        if (!link) return;
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#4f46e5"/><text x="50%" y="56%" font-family="Arial,sans-serif" font-size="84" font-weight="bold" fill="#fff" text-anchor="middle" dominant-baseline="middle">S/</text></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        const manifest = {
+          name: state.businessName || 'GestorPro S/',
+          short_name: 'GestorPro',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#f8fafc',
+          theme_color: '#0f172a',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        link.href = URL.createObjectURL(blob);
+      } catch (e) {}
+    }
+
+    function bootApp() {
+      const savedTheme = localStorage.getItem(LOCAL_THEME_KEY) || 'light';
+      applyTheme(savedTheme);
+      loadLocalState();
+      setupPwaManifest();
+      if (state.pin) {
+        appUnlocked = false;
+        requestPin('Acceso Protegido', 'Ingresa tu PIN para desbloquear el negocio', false, () => {
+          appUnlocked = true;
+          renderApp();
+        });
+      } else {
+        renderApp();
+      }
+      // Garantiza que los íconos aparezcan apenas termine de cargar Lucide
+      window.addEventListener('load', () => {
+        if (window.lucide) lucide.createIcons();
+      }, { once: true });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+  </script>
+
+  <!-- SINCRONIZACIÓN FIREBASE OPCIONAL EN SEGUNDO PLANO (NO BLOQUEA EL ARRANQUE) -->
+  <script type="module">
+    try {
+      if (typeof __firebase_config !== 'undefined') {
+        const { initializeApp } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+        const { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+        const { getFirestore, doc, setDoc, onSnapshot } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'gestorpro-pe-app';
+        const app = initializeApp(JSON.parse(__firebase_config));
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          if (!user) return;
+          const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'business_data', 'main');
+          cloudSyncHook = async () => {
+            try {
+              const safePayload = { ...state, aiConfig: { ...state.aiConfig, customApiKey: '' } };
+              await setDoc(docRef, { payload: JSON.stringify(safePayload), updatedAt: new Date().toISOString() });
+              const txt = document.getElementById('sync-status-text');
+              if (txt) txt.textContent = 'Sincronizado';
+            } catch (e) {}
+          };
+          onSnapshot(docRef, (snap) => {
+            if (snap.exists() && snap.data().payload) {
+              const parsed = JSON.parse(snap.data().payload);
+              const localKey = getActiveApiKey();
+              state = { ...DEFAULT_STATE(), ...parsed };
+              state.aiConfig = { ...DEFAULT_STATE().aiConfig, ...(parsed.aiConfig || {}), customApiKey: localKey };
+              localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(state));
+              if (appUnlocked) renderApp();
+            }
+            const txt = document.getElementById('sync-status-text');
+            if (txt) txt.textContent = 'Sincronizado';
+          });
+        });
+      }
+    } catch (e) {
+      console.warn('Modo local activo:', e);
+    }
+  </script>
+</body>
+</html>
